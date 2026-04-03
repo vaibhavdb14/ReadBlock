@@ -1,0 +1,1407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Chapter 2: Sending Transactions — ReadBlock</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Playfair+Display:ital,wght@0,700;1,600&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #0e0f14;
+    --surface: #151720;
+    --surface2: #1c1f2e;
+    --surface3: #232840;
+    --accent: #6c63ff;
+    --accent2: #00d4aa;
+    --accent3: #ff6b6b;
+    --accent4: #f9c74f;
+    --accent5: #a8edea;
+    --text: #e8eaf0;
+    --muted: #8b90a8;
+    --border: rgba(108,99,255,0.2);
+    --border2: rgba(0,212,170,0.15);
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'Space Grotesk', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.75;
+    font-size: 15px;
+    overflow-x: hidden;
+  }
+
+  /* ── Grid bg ── */
+  .grid-bg {
+    position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background-image:
+      linear-gradient(rgba(108,99,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(108,99,255,0.03) 1px, transparent 1px);
+    background-size: 60px 60px;
+    mask-image: radial-gradient(ellipse at center, black 30%, transparent 80%);
+  }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    position: fixed; left: 0; top: 0; bottom: 0; width: 248px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    overflow-y: auto; padding: 0;
+    z-index: 100;
+    display: flex; flex-direction: column;
+  }
+  .sidebar-top {
+    padding: 20px 20px 16px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(108,99,255,0.04);
+  }
+  .back-link {
+    display: flex; align-items: center; gap: 6px;
+    color: var(--muted); font-size: 12px; text-decoration: none;
+    margin-bottom: 14px; transition: color 0.2s;
+  }
+  .back-link:hover { color: var(--accent2); }
+  .sidebar-badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; font-weight: 600; letter-spacing: 1.5px;
+    color: var(--accent); margin-bottom: 4px;
+  }
+  .sidebar-title { font-size: 14px; font-weight: 600; color: white; line-height: 1.4; }
+
+  .toc-section-label {
+    padding: 14px 20px 4px;
+    font-size: 9px; font-weight: 700; letter-spacing: 2px;
+    text-transform: uppercase; color: rgba(139,144,168,0.4);
+  }
+  .toc-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px 20px;
+    color: var(--muted); font-size: 12px;
+    text-decoration: none;
+    border-left: 2px solid transparent;
+    transition: all 0.2s; line-height: 1.4;
+  }
+  .toc-item:hover, .toc-item.active {
+    color: var(--accent); border-left-color: var(--accent);
+    background: rgba(108,99,255,0.06);
+  }
+  .toc-num {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px; color: rgba(108,99,255,0.5); min-width: 20px;
+  }
+
+  .sidebar-footer {
+    margin-top: auto; padding: 16px 20px;
+    border-top: 1px solid var(--border);
+  }
+  .chapter-nav {
+    display: flex; gap: 8px;
+  }
+  .ch-nav-btn {
+    flex: 1; padding: 8px 10px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; color: var(--muted); font-size: 11px;
+    text-align: center; text-decoration: none; transition: all 0.2s;
+  }
+  .ch-nav-btn:hover { background: var(--surface3); color: var(--text); border-color: var(--accent); }
+  .ch-nav-btn span { display: block; color: var(--accent2); font-size: 9px; margin-bottom: 2px; }
+
+  /* ── Main ── */
+  .main { margin-left: 248px; max-width: 980px; padding: 48px 56px; position: relative; z-index: 1; }
+
+  /* ── Chapter header ── */
+  .chapter-header {
+    margin-bottom: 60px; padding: 48px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    position: relative; overflow: hidden;
+  }
+  .chapter-header::before {
+    content: ''; position: absolute; top: -80px; right: -80px;
+    width: 320px; height: 320px;
+    background: radial-gradient(circle, rgba(0,212,170,0.12) 0%, transparent 70%);
+    border-radius: 50%;
+  }
+  .chapter-header::after {
+    content: ''; position: absolute; bottom: -50px; left: -50px;
+    width: 220px; height: 220px;
+    background: radial-gradient(circle, rgba(108,99,255,0.08) 0%, transparent 70%);
+    border-radius: 50%;
+  }
+  .ch-breadcrumb {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 11px; color: var(--muted); margin-bottom: 16px;
+  }
+  .ch-breadcrumb a { color: var(--accent2); text-decoration: none; }
+  .ch-breadcrumb a:hover { text-decoration: underline; }
+  .ch-tag {
+    font-size: 10px; letter-spacing: 2px; text-transform: uppercase;
+    color: var(--accent2); font-weight: 700; margin-bottom: 12px;
+  }
+  .ch-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 44px; line-height: 1.15; color: white; margin-bottom: 16px;
+  }
+  .ch-title em { font-style: italic; color: var(--accent2); }
+  .ch-subtitle { color: var(--muted); font-size: 15px; max-width: 620px; line-height: 1.7; }
+  .ch-meta {
+    display: flex; gap: 12px; margin-top: 28px; flex-wrap: wrap;
+  }
+  .ch-pill {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 100px; padding: 5px 14px;
+    font-size: 11px; color: var(--muted);
+  }
+  .ch-pill span { color: var(--accent); font-weight: 600; }
+  .ch-topics {
+    display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap;
+  }
+  .ch-topic-chip {
+    font-size: 11px; padding: 4px 10px; border-radius: 6px;
+    background: rgba(108,99,255,0.1); border: 1px solid rgba(108,99,255,0.2);
+    color: #a8a4ff; font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* ── Sections ── */
+  .section {
+    margin-bottom: 52px;
+    scroll-margin-top: 36px;
+  }
+  .section-number {
+    font-size: 10px; font-weight: 700; letter-spacing: 2.5px;
+    text-transform: uppercase; color: var(--accent);
+    margin-bottom: 6px; font-family: 'JetBrains Mono', monospace;
+  }
+  .section-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 30px; color: white; margin-bottom: 20px; line-height: 1.3;
+  }
+  .section-body { color: #c5c9db; }
+  .section-body p { margin-bottom: 14px; }
+  .section-body p:last-child { margin-bottom: 0; }
+
+  /* ── Keyword highlights ── */
+  .kw {
+    display: inline; background: rgba(108,99,255,0.15);
+    border: 1px solid rgba(108,99,255,0.3); border-radius: 5px;
+    padding: 1px 7px; color: #a8a4ff; font-size: 13px;
+    font-weight: 600; font-family: 'JetBrains Mono', monospace;
+  }
+  .kw2 {
+    display: inline; background: rgba(0,212,170,0.1);
+    border: 1px solid rgba(0,212,170,0.25); border-radius: 5px;
+    padding: 1px 7px; color: var(--accent2); font-size: 13px;
+    font-weight: 600; font-family: 'JetBrains Mono', monospace;
+  }
+  .kw3 {
+    display: inline; background: rgba(249,199,79,0.1);
+    border: 1px solid rgba(249,199,79,0.25); border-radius: 5px;
+    padding: 1px 7px; color: var(--accent4); font-size: 13px;
+    font-weight: 600; font-family: 'JetBrains Mono', monospace;
+  }
+  .kw4 {
+    display: inline; background: rgba(255,107,107,0.1);
+    border: 1px solid rgba(255,107,107,0.25); border-radius: 5px;
+    padding: 1px 7px; color: var(--accent3); font-size: 13px;
+    font-weight: 600; font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* ── Code block ── */
+  .code-block {
+    background: #0a0b10; border: 1px solid rgba(108,99,255,0.2);
+    border-radius: 12px; padding: 20px 24px; margin: 16px 0;
+    font-family: 'JetBrains Mono', monospace; font-size: 13px;
+    line-height: 1.8; overflow-x: auto;
+  }
+  .code-label {
+    font-size: 10px; font-weight: 600; letter-spacing: 1.5px;
+    text-transform: uppercase; color: var(--accent);
+    margin-bottom: 10px;
+  }
+  .code-comment { color: #4a4f6a; }
+  .code-key { color: #a8a4ff; }
+  .code-val { color: var(--accent2); }
+  .code-num { color: var(--accent4); }
+  .code-str { color: #ff8f6b; }
+
+  /* ── Cards grid ── */
+  .card-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 14px; margin: 20px 0;
+  }
+  .card {
+    background: var(--surface2); border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 14px; padding: 20px; transition: all 0.25s;
+  }
+  .card:hover { border-color: rgba(108,99,255,0.35); transform: translateY(-2px); }
+  .card-icon { font-size: 22px; margin-bottom: 10px; }
+  .card-title { font-weight: 600; font-size: 14px; color: white; margin-bottom: 6px; }
+  .card-body { font-size: 13px; color: var(--muted); line-height: 1.6; }
+
+  /* ── Two-column ── */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 16px 0; }
+
+  /* ── Analogy box ── */
+  .analogy {
+    background: linear-gradient(135deg, rgba(0,212,170,0.06), rgba(108,99,255,0.06));
+    border: 1px solid rgba(0,212,170,0.2);
+    border-radius: 14px; padding: 22px 24px; margin: 18px 0;
+  }
+  .analogy-label {
+    font-size: 10px; font-weight: 700; letter-spacing: 1.5px;
+    text-transform: uppercase; color: var(--accent2); margin-bottom: 7px;
+  }
+  .analogy-title { font-weight: 600; color: white; font-size: 15px; margin-bottom: 7px; }
+  .analogy-body { color: #b0b8cc; font-size: 14px; line-height: 1.7; }
+
+  /* ── Warning / security box ── */
+  .warning-box {
+    background: rgba(255,107,107,0.07);
+    border: 1px solid rgba(255,107,107,0.25);
+    border-left: 3px solid var(--accent3);
+    border-radius: 0 12px 12px 0;
+    padding: 16px 20px; margin: 16px 0;
+  }
+  .warning-label {
+    font-size: 10px; font-weight: 700; letter-spacing: 1.5px;
+    text-transform: uppercase; color: var(--accent3); margin-bottom: 6px;
+  }
+  .warning-body { font-size: 13px; color: #d4a0a0; line-height: 1.7; }
+  .warning-body ul { padding-left: 16px; margin-top: 6px; }
+  .warning-body li { margin-bottom: 5px; }
+
+  /* ── Callout ── */
+  .callout {
+    background: rgba(108,99,255,0.07);
+    border-left: 3px solid var(--accent);
+    border-radius: 0 10px 10px 0;
+    padding: 14px 18px; margin: 14px 0;
+  }
+  .callout p { font-size: 14px; color: #c0c8de; margin: 0; line-height: 1.7; }
+
+  .tip-box {
+    background: rgba(249,199,79,0.06);
+    border: 1px solid rgba(249,199,79,0.2);
+    border-left: 3px solid var(--accent4);
+    border-radius: 0 10px 10px 0;
+    padding: 14px 18px; margin: 14px 0;
+  }
+  .tip-box p { font-size: 13px; color: #d4c080; margin: 0; line-height: 1.7; }
+
+  /* ── Step list ── */
+  .step-list { list-style: none; margin: 16px 0; }
+  .step-list li {
+    display: flex; gap: 14px; align-items: flex-start; margin-bottom: 16px;
+  }
+  .step-num {
+    flex-shrink: 0; width: 28px; height: 28px;
+    background: var(--accent); border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700; color: white; margin-top: 1px;
+  }
+  .step-num.teal { background: var(--accent2); }
+  .step-num.gold { background: var(--accent4); color: #1a1200; }
+  .step-content { flex: 1; }
+  .step-title { font-weight: 600; color: white; font-size: 14px; }
+  .step-desc { color: var(--muted); font-size: 13px; margin-top: 3px; line-height: 1.6; }
+
+  /* ── Gas calculator ── */
+  .gas-calc {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 14px; padding: 24px; margin: 16px 0;
+  }
+  .gas-calc-title {
+    font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 600;
+    color: var(--accent); letter-spacing: 1px; margin-bottom: 16px;
+    text-transform: uppercase;
+  }
+  .gas-formula {
+    display: flex; align-items: center; gap: 12px;
+    flex-wrap: wrap; margin-bottom: 16px;
+  }
+  .gas-box {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 14px; text-align: center;
+  }
+  .gas-box-label { font-size: 10px; color: var(--muted); margin-bottom: 3px; letter-spacing: 1px; text-transform: uppercase; }
+  .gas-box-val { font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 600; color: white; }
+  .gas-op { font-size: 20px; color: var(--accent); font-weight: 600; }
+  .gas-example {
+    background: rgba(0,212,170,0.06); border-radius: 8px; padding: 14px;
+    font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #a0bba0;
+  }
+  .gas-example .hl { color: var(--accent2); font-weight: 600; }
+
+  /* ── Term grid ── */
+  .term-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin: 16px 0; }
+  .term-card {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px 16px;
+  }
+  .term-name {
+    font-family: 'JetBrains Mono', monospace; font-size: 12px;
+    font-weight: 600; color: var(--accent2); margin-bottom: 4px;
+  }
+  .term-def { font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+  /* ── Pros/Cons ── */
+  .pros-cons { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 16px 0; }
+  .pros-box {
+    background: rgba(0,212,170,0.05); border: 1px solid rgba(0,212,170,0.18);
+    border-radius: 12px; padding: 18px;
+  }
+  .cons-box {
+    background: rgba(255,107,107,0.05); border: 1px solid rgba(255,107,107,0.18);
+    border-radius: 12px; padding: 18px;
+  }
+  .pros-box h4 { color: var(--accent2); font-size: 12px; font-weight: 700;
+    letter-spacing: 1px; text-transform: uppercase; margin-bottom: 12px; }
+  .cons-box h4 { color: var(--accent3); font-size: 12px; font-weight: 700;
+    letter-spacing: 1px; text-transform: uppercase; margin-bottom: 12px; }
+  .pros-box ul, .cons-box ul { list-style: none; }
+  .pros-box li, .cons-box li {
+    font-size: 13px; color: #b0b8cc; margin-bottom: 7px;
+    padding-left: 16px; position: relative;
+  }
+  .pros-box li::before { content: '✓'; position: absolute; left: 0; color: var(--accent2); font-weight: 700; }
+  .cons-box li::before { content: '✗'; position: absolute; left: 0; color: var(--accent3); font-weight: 700; }
+
+  /* ── Comparison table ── */
+  .compare-table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13px; }
+  .compare-table th {
+    background: var(--surface2); color: var(--accent);
+    padding: 10px 14px; text-align: left;
+    font-size: 10px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase;
+    border-bottom: 1px solid var(--border);
+  }
+  .compare-table td {
+    padding: 10px 14px; color: #b0b8cc;
+    border-bottom: 1px solid rgba(108,99,255,0.07);
+    vertical-align: top;
+  }
+  .compare-table tr:hover td { background: rgba(108,99,255,0.03); }
+  .compare-table .good { color: var(--accent2); }
+  .compare-table .bad { color: var(--accent3); }
+
+  /* ── Diagram SVG ── */
+  .diagram-wrap {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px; padding: 24px; margin: 20px 0; overflow-x: auto;
+  }
+  .diagram-caption {
+    font-size: 12px; color: var(--muted); text-align: center;
+    margin-top: 10px; font-style: italic;
+  }
+
+  /* ── Interview box ── */
+  .interview-box {
+    background: var(--surface2); border: 1px solid rgba(249,199,79,0.2);
+    border-left: 3px solid var(--accent4);
+    border-radius: 12px; padding: 24px; margin: 16px 0;
+  }
+  .interview-box h4 {
+    color: var(--accent4); font-size: 11px; font-weight: 700;
+    letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 14px;
+  }
+  .interview-box ul { list-style: none; }
+  .interview-box li {
+    font-size: 13px; color: #c0c8de; margin-bottom: 9px;
+    padding-left: 18px; position: relative; line-height: 1.65;
+  }
+  .interview-box li::before { content: '→'; position: absolute; left: 0; color: var(--accent4); }
+
+  /* ── Summary ── */
+  .summary-box {
+    background: linear-gradient(135deg, rgba(108,99,255,0.08), rgba(0,212,170,0.05));
+    border: 1px solid var(--border); border-radius: 16px; padding: 28px; margin: 16px 0;
+  }
+  .summary-box p { font-size: 14px; color: #b8c0d8; line-height: 1.85; }
+
+  /* ── Divider ── */
+  .divider { height: 1px; background: rgba(108,99,255,0.1); margin: 52px 0; }
+
+  /* ── Tx anatomy block ── */
+  .tx-anatomy {
+    background: #0a0b10; border: 1px solid rgba(108,99,255,0.2);
+    border-radius: 14px; padding: 24px; margin: 16px 0;
+    font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 2;
+  }
+  .tx-field { display: flex; gap: 0; }
+  .tx-key { color: #a8a4ff; min-width: 180px; }
+  .tx-colon { color: #4a4f6a; margin-right: 8px; }
+  .tx-val { color: var(--accent2); }
+  .tx-val-addr { color: #ff8f6b; }
+  .tx-val-num { color: var(--accent4); }
+  .tx-val-muted { color: #4a5070; }
+  .tx-comment { color: #3a3f56; margin-left: 16px; }
+  .tx-group-label {
+    font-size: 9px; letter-spacing: 1.5px; text-transform: uppercase;
+    color: rgba(108,99,255,0.4); margin: 12px 0 6px;
+    padding-bottom: 4px; border-bottom: 1px solid rgba(108,99,255,0.08);
+  }
+
+  /* ── Responsive ── */
+  @media (max-width: 900px) {
+    .sidebar { display: none; }
+    .main { margin-left: 0; padding: 28px 20px; }
+    .two-col { grid-template-columns: 1fr; }
+    .pros-cons { grid-template-columns: 1fr; }
+    .ch-title { font-size: 32px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="grid-bg"></div>
+
+<!-- ═══ SIDEBAR TOC ═══ -->
+<nav class="sidebar">
+  <div class="sidebar-top">
+    <a href="index.html" class="back-link">← Back to ReadBlock</a>
+    <div class="sidebar-badge">CH 02 · FUNDAMENTALS</div>
+    <div class="sidebar-title">Sending Transactions</div>
+  </div>
+
+  <div class="toc-section-label">Sections</div>
+  <a class="toc-item" href="#intro"><span class="toc-num">01</span>Introduction</a>
+  <a class="toc-item" href="#wallets"><span class="toc-num">02</span>Blockchain Wallets</a>
+  <a class="toc-item" href="#keys"><span class="toc-num">03</span>Keys & Addresses</a>
+  <a class="toc-item" href="#metamask"><span class="toc-num">04</span>MetaMask Setup</a>
+  <a class="toc-item" href="#testnets"><span class="toc-num">05</span>Testnets & Mainnets</a>
+  <a class="toc-item" href="#transaction"><span class="toc-num">06</span>Transaction Anatomy</a>
+  <a class="toc-item" href="#gas"><span class="toc-num">07</span>Understanding Gas</a>
+  <a class="toc-item" href="#smartcontracts"><span class="toc-num">08</span>Smart Contracts Intro</a>
+  <a class="toc-item" href="#usecases"><span class="toc-num">09</span>Real-World Use Cases</a>
+  <a class="toc-item" href="#advantages"><span class="toc-num">10</span>Advantages & Limits</a>
+  <a class="toc-item" href="#interview"><span class="toc-num">11</span>Interview Points</a>
+  <a class="toc-item" href="#summary"><span class="toc-num">12</span>Summary</a>
+
+  <div class="toc-section-label">Glossary</div>
+  <a class="toc-item" href="#glossary"><span class="toc-num">📖</span>Key Terms</a>
+
+  <div class="sidebar-footer">
+    <div class="chapter-nav">
+      <a href="fundch1.html" class="ch-nav-btn"><span>← Prev</span>Ch 1: Blockchain</a>
+      <a href="fundch3.html" class="ch-nav-btn"><span>Next →</span>Ch 3: Architecture</a>
+    </div>
+  </div>
+</nav>
+
+<!-- ═══ MAIN CONTENT ═══ -->
+<main class="main">
+
+  <!-- Chapter Header -->
+  <div class="chapter-header">
+    <div class="ch-breadcrumb">
+      <a href="index.html">ReadBlock</a> <span>›</span>
+      <a href="index.html#curriculum">Level 0 — Fundamentals</a> <span>›</span>
+      Chapter 2
+    </div>
+    <div class="ch-tag">Cyfrin Updraft · Blockchain Basics · Chapter 2</div>
+    <h1 class="ch-title">Sending <em>Transactions</em></h1>
+    <p class="ch-subtitle">From setting up your first wallet to sending ETH on a testnet — a complete, hands-on guide to wallets, private keys, gas fees, and your first on-chain interactions.</p>
+    <div class="ch-meta">
+      <div class="ch-pill">Lessons: <span>8</span></div>
+      <div class="ch-pill">Level: <span>Beginner</span></div>
+      <div class="ch-pill">Exam Ready: <span>✓</span></div>
+    </div>
+    <div class="ch-topics">
+      <span class="ch-topic-chip">wallets</span>
+      <span class="ch-topic-chip">private keys</span>
+      <span class="ch-topic-chip">MetaMask</span>
+      <span class="ch-topic-chip">gas fees</span>
+      <span class="ch-topic-chip">testnets</span>
+      <span class="ch-topic-chip">Etherscan</span>
+      <span class="ch-topic-chip">smart contracts</span>
+      <span class="ch-topic-chip">Solidity</span>
+    </div>
+  </div>
+
+  <!-- ═══ 1. INTRODUCTION ═══ -->
+  <section class="section" id="intro">
+    <div class="section-number">01 · Introduction</div>
+    <h2 class="section-title">What is "Sending a Transaction"?</h2>
+    <div class="section-body">
+      <p>In the physical world, sending money means walking to a bank, filling a form, and trusting the bank to move funds for you. In the blockchain world, <strong>you are your own bank</strong> — and every action you take (sending ETH, calling a smart contract, minting an NFT) is a <span class="kw">transaction</span> that you sign and broadcast directly to the network.</p>
+      <p>This chapter teaches you the complete flow: from creating a wallet, to understanding what a transaction actually contains, to calculating and paying gas fees. By the end you'll understand exactly what happens between clicking "Send" in MetaMask and seeing the funds arrive — every technical detail in between.</p>
+    </div>
+    <div class="card-grid">
+      <div class="card">
+        <div class="card-icon">🔑</div>
+        <div class="card-title">Wallets & Keys</div>
+        <div class="card-body">Your identity on the blockchain. A wallet holds cryptographic keys that prove ownership — no bank needed.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">📤</div>
+        <div class="card-title">Transactions</div>
+        <div class="card-body">Signed messages that instruct the network to do something — send ETH, call a contract, deploy code.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">⛽</div>
+        <div class="card-title">Gas Fees</div>
+        <div class="card-body">The cost of computation on Ethereum. Every transaction uses gas to prevent spam and pay validators.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🧪</div>
+        <div class="card-title">Testnets</div>
+        <div class="card-body">Practice blockchains with fake money. Safe sandboxes to experiment before using real funds.</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ═══ 2. WALLETS ═══ -->
+  <section class="section" id="wallets">
+    <div class="section-number">02 · Blockchain Wallets</div>
+    <h2 class="section-title">What is a Blockchain Wallet?</h2>
+
+    <div class="section-body">
+      <p>The name <em>"wallet"</em> is a bit misleading. A blockchain wallet doesn't actually store your coins or tokens. Your assets live on the blockchain permanently. What a wallet stores is your <span class="kw">private key</span> — the cryptographic secret that proves you are the owner of those assets and authorizes you to move them.</p>
+      <p>Think of it this way: the blockchain is a global public ledger that says <em>"Address 0x4f3c… owns 2.5 ETH."</em> Your wallet holds the key that proves you <em>are</em> 0x4f3c. Without the key, no one — not even Ethereum's creators — can move those funds.</p>
+    </div>
+
+    <div class="analogy">
+      <div class="analogy-label">📬 Analogy</div>
+      <div class="analogy-title">Public Address = Mailbox. Private Key = The Only Key to That Mailbox</div>
+      <div class="analogy-body">
+        Your <strong>public address</strong> is like your home mailbox number — you can share it with anyone so they can send you letters (ETH). Your <strong>private key</strong> is the physical key to that mailbox — only you have it, and only with it can you open the mailbox and take things out. If someone steals your key, they own everything inside. If they only know your address, they can send you mail but can't take anything.
+      </div>
+    </div>
+
+    <div class="two-col">
+      <div class="card" style="border-color:rgba(0,212,170,0.3);">
+        <div class="card-icon">📮</div>
+        <div class="card-title">Public Address</div>
+        <div class="card-body">
+          A 42-character hex string like <code style="font-size:11px;color:var(--accent2)">0x742d35Cc6634C053...</code><br/><br/>
+          Safe to share. Anyone can send you ETH using this address. It's derived from your public key using a one-way hash function.
+        </div>
+      </div>
+      <div class="card" style="border-color:rgba(255,107,107,0.3);">
+        <div class="card-icon">🔐</div>
+        <div class="card-title">Private Key</div>
+        <div class="card-body">
+          A 64-character hex number like <code style="font-size:11px;color:var(--accent3)">e9873d79c6d87dc0...</code><br/><br/>
+          NEVER share this. Anyone with your private key has <em>full control</em> of your wallet and all assets inside it.
+        </div>
+      </div>
+    </div>
+
+    <div class="section-body" style="margin-top:16px;">
+      <p>There are two types of accounts on Ethereum:</p>
+    </div>
+
+    <table class="compare-table">
+      <tr>
+        <th>Type</th>
+        <th>Controlled By</th>
+        <th>Has Code?</th>
+        <th>Can Initiate Transactions?</th>
+        <th>Example</th>
+      </tr>
+      <tr>
+        <td><span class="kw2">EOA</span> (Externally Owned Account)</td>
+        <td>A private key (a person)</td>
+        <td class="bad">No</td>
+        <td class="good">Yes</td>
+        <td>Your MetaMask wallet</td>
+      </tr>
+      <tr>
+        <td><span class="kw">Contract Account</span></td>
+        <td>Code (a smart contract)</td>
+        <td class="good">Yes</td>
+        <td class="bad">No — only responds</td>
+        <td>Uniswap, Aave contracts</td>
+      </tr>
+    </table>
+
+    <div class="callout">
+      <p>💡 <strong>Self-Custody:</strong> When you use MetaMask and hold your own private key, you have <span class="kw2">self-custody</span> — you are the sole owner of your assets, with no bank or company as an intermediary. This is the opposite of using a centralized exchange like Binance, where they hold your keys ("not your keys, not your coins").</p>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ═══ 3. KEYS ═══ -->
+  <section class="section" id="keys">
+    <div class="section-number">03 · Keys, Addresses & Secret Recovery Phrase</div>
+    <h2 class="section-title">How Cryptographic Keys Work</h2>
+
+    <div class="section-body">
+      <p>The key system in blockchain uses <span class="kw">asymmetric cryptography</span> (also called public-key cryptography). It's the same system that secures HTTPS on the web. Here's the hierarchy you need to understand:</p>
+    </div>
+
+    <div class="diagram-wrap">
+      <svg width="100%" viewBox="0 0 680 220" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="a1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M2 1L8 5L2 9" fill="none" stroke="#6c63ff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        </defs>
+        <!-- Secret Recovery Phrase -->
+        <rect x="210" y="10" width="260" height="52" rx="10" fill="#1c1f2e" stroke="#f9c74f" stroke-width="1.5"/>
+        <text x="340" y="33" text-anchor="middle" fill="#f9c74f" font-size="12" font-family="Space Grotesk" font-weight="600">Secret Recovery Phrase (Mnemonic)</text>
+        <text x="340" y="51" text-anchor="middle" fill="#6b7088" font-size="10" font-family="Space Grotesk">12 or 24 random words</text>
+        <!-- Arrow down -->
+        <line x1="340" y1="62" x2="340" y2="90" stroke="#6c63ff" stroke-width="1.5" marker-end="url(#a1)"/>
+        <text x="356" y="80" fill="#6b7088" font-size="9" font-family="Space Grotesk">derives</text>
+        <!-- Private Key -->
+        <rect x="200" y="90" width="280" height="52" rx="10" fill="#1c1f2e" stroke="#ff6b6b" stroke-width="1.5"/>
+        <text x="340" y="113" text-anchor="middle" fill="#ff6b6b" font-size="12" font-family="Space Grotesk" font-weight="600">Private Key</text>
+        <text x="340" y="131" text-anchor="middle" fill="#6b7088" font-size="10" font-family="Space Grotesk">e9873d79c6d87dc0fb6a5778… (64 hex chars)</text>
+        <!-- Arrow to public key -->
+        <line x1="260" y1="142" x2="160" y2="170" stroke="#6c63ff" stroke-width="1.5" marker-end="url(#a1)"/>
+        <text x="170" y="160" fill="#6b7088" font-size="9" font-family="Space Grotesk">math (elliptic curve)</text>
+        <!-- Public Key -->
+        <rect x="30" y="170" width="200" height="42" rx="10" fill="#1c1f2e" stroke="#6c63ff" stroke-width="1"/>
+        <text x="130" y="190" text-anchor="middle" fill="#a8a4ff" font-size="11" font-family="Space Grotesk" font-weight="600">Public Key</text>
+        <text x="130" y="204" text-anchor="middle" fill="#6b7088" font-size="10" font-family="Space Grotesk">04a8f6b2d3... (128 hex)</text>
+        <!-- Arrow to address -->
+        <line x1="420" y1="142" x2="520" y2="170" stroke="#6c63ff" stroke-width="1.5" marker-end="url(#a1)"/>
+        <text x="450" y="160" fill="#6b7088" font-size="9" font-family="Space Grotesk">Keccak-256 hash</text>
+        <!-- Public Address -->
+        <rect x="450" y="170" width="200" height="42" rx="10" fill="#1c1f2e" stroke="#00d4aa" stroke-width="1.5"/>
+        <text x="550" y="190" text-anchor="middle" fill="#00d4aa" font-size="11" font-family="Space Grotesk" font-weight="600">Public Address</text>
+        <text x="550" y="204" text-anchor="middle" fill="#6b7088" font-size="10" font-family="Space Grotesk">0x742d35Cc… (42 chars)</text>
+      </svg>
+      <div class="diagram-caption">Key derivation hierarchy: SRP → Private Key → Public Key → Public Address. Each step is one-way — you can derive down but never reverse up.</div>
+    </div>
+
+    <div class="section-body">
+      <p>The <span class="kw3">Secret Recovery Phrase</span> (SRP), also called a <em>seed phrase</em> or <em>mnemonic</em>, is a human-readable backup of your private key. It's 12 or 24 common English words generated randomly. Anyone who has your SRP can recreate your private key and take all your funds.</p>
+    </div>
+
+    <div class="warning-box">
+      <div class="warning-label">⚠️ Critical Security Rules</div>
+      <div class="warning-body">
+        <ul>
+          <li><strong>Never share your Secret Recovery Phrase with anyone, ever.</strong> Not MetaMask support, not Ethereum devs, not your professor.</li>
+          <li><strong>Never type it into any website.</strong> Real wallet software never asks for it online.</li>
+          <li><strong>Store it offline only.</strong> Write it on paper, store in a fireproof safe. Never in a screenshot, cloud, email, or notes app.</li>
+          <li><strong>Losing your SRP = losing your funds permanently.</strong> There is no "forgot password" on blockchain.</li>
+          <li><strong>Use a separate wallet for development.</strong> Keep real funds in one wallet; use a fresh empty wallet for testing.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="section-body">
+      <p>When you want to send a transaction, you use your private key to create a <span class="kw">digital signature</span>. The network can verify this signature using your public address — confirming you authorized the transaction — without ever seeing your private key. This is the elegance of asymmetric cryptography.</p>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ═══ 4. METAMASK ═══ -->
+  <section class="section" id="metamask">
+    <div class="section-number">04 · MetaMask & Wallet Setup</div>
+    <h2 class="section-title">Setting Up MetaMask</h2>
+
+    <div class="section-body">
+      <p><span class="kw2">MetaMask</span> is the most widely used browser-based Ethereum wallet. It's a browser extension that manages your keys locally on your device and allows websites (dApps) to request transactions that you can approve or reject.</p>
+    </div>
+
+    <ol class="step-list">
+      <li>
+        <div class="step-num teal">1</div>
+        <div class="step-content">
+          <div class="step-title">Install the MetaMask extension</div>
+          <div class="step-desc">Go to metamask.io — <em>only the official site.</em> Install the extension for Chrome, Firefox, or Brave. Beware of fake MetaMask extensions; always verify the URL and publisher.</div>
+        </div>
+      </li>
+      <li>
+        <div class="step-num teal">2</div>
+        <div class="step-content">
+          <div class="step-title">Create a new wallet</div>
+          <div class="step-desc">Click "Create a new wallet." MetaMask will generate a fresh private key and a 12-word Secret Recovery Phrase for you. This generation happens locally — MetaMask never sees or sends your key to any server.</div>
+        </div>
+      </li>
+      <li>
+        <div class="step-num teal">3</div>
+        <div class="step-content">
+          <div class="step-title">Save your Secret Recovery Phrase</div>
+          <div class="step-desc">Write all 12 words on paper, in the exact order shown. Then store that paper somewhere physically safe. Do NOT take a screenshot or save it in any digital format.</div>
+        </div>
+      </li>
+      <li>
+        <div class="step-num teal">4</div>
+        <div class="step-content">
+          <div class="step-title">Set a strong password</div>
+          <div class="step-desc">This password only unlocks MetaMask on your device — it's NOT your private key. If someone gets your device with the extension unlocked, the password is the barrier. The SRP is the master key.</div>
+        </div>
+      </li>
+      <li>
+        <div class="step-num teal">5</div>
+        <div class="step-content">
+          <div class="step-title">Add networks & enable testnets</div>
+          <div class="step-desc">By default MetaMask shows Ethereum mainnet. You can add custom RPC networks (like Arbitrum, Polygon) manually or via chainlist.org. To see testnets, go to Settings → Advanced → Show test networks.</div>
+        </div>
+      </li>
+    </ol>
+
+    <div class="callout">
+      <p>🛡️ <strong>Dev Security Rule:</strong> Always use a <em>separate, empty wallet</em> for development. Your "main wallet" holds real assets. Your "dev wallet" is a fresh MetaMask account used exclusively for testing with testnet tokens and interacting with unaudited contracts. Never mix them.</p>
+    </div>
+
+    <div class="section-body">
+      <p><strong>Key MetaMask concepts for developers:</strong></p>
+    </div>
+
+    <div class="card-grid">
+      <div class="card">
+        <div class="card-icon">🌐</div>
+        <div class="card-title">Multiple Accounts</div>
+        <div class="card-body">One MetaMask can hold multiple accounts (all derived from the same SRP). Each has its own address. Useful for separating dev and personal wallets.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">⛓️</div>
+        <div class="card-title">Custom RPC Networks</div>
+        <div class="card-body">Add any EVM-compatible chain by entering its Chain ID, RPC URL, and currency symbol. This is how you connect to Arbitrum, Polygon, local test chains, etc.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🧪</div>
+        <div class="card-title">Testnets</div>
+        <div class="card-body">Sepolia and Goerli are Ethereum's public testnets. They use fake ETH (get from faucets). Enable them in settings or use virtual testnets like Tenderly.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🔗</div>
+        <div class="card-title">Connected Sites</div>
+        <div class="card-body">When a dApp (like Uniswap) asks to "connect your wallet," it's requesting to read your address. Always review what permissions you're granting.</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ═══ 5. TESTNETS ═══ -->
+  <section class="section" id="testnets">
+    <div class="section-number">05 · Testnets vs. Mainnet</div>
+    <h2 class="section-title">Testnets — Safe Practice Environments</h2>
+
+    <div class="section-body">
+      <p>Before deploying anything with real money, developers always test on a <span class="kw">testnet</span> — a blockchain that behaves identically to mainnet but uses <strong>fake, worthless tokens</strong>. There are two categories:</p>
+    </div>
+
+    <table class="compare-table">
+      <tr>
+        <th>Feature</th>
+        <th>Mainnet</th>
+        <th>Public Testnet (e.g. Sepolia)</th>
+        <th>Virtual Testnet (e.g. Tenderly)</th>
+      </tr>
+      <tr>
+        <td>ETH cost</td>
+        <td class="bad">Real money</td>
+        <td class="good">Free (from faucets)</td>
+        <td class="good">Free, instant</td>
+      </tr>
+      <tr>
+        <td>Getting tokens</td>
+        <td>Buy/earn</td>
+        <td class="bad">Faucets — slow, limited, often broken</td>
+        <td class="good">Instant, unlimited</td>
+      </tr>
+      <tr>
+        <td>Speed</td>
+        <td>Normal</td>
+        <td>Normal but congested</td>
+        <td class="good">Near-instant</td>
+      </tr>
+      <tr>
+        <td>Privacy</td>
+        <td>Public</td>
+        <td>Public</td>
+        <td class="good">Private sandbox</td>
+      </tr>
+      <tr>
+        <td>Best for</td>
+        <td>Real production</td>
+        <td>Final public testing</td>
+        <td class="good">Learning & development</td>
+      </tr>
+    </table>
+
+    <div class="analogy">
+      <div class="analogy-label">✈️ Analogy</div>
+      <div class="analogy-title">Testnet = Flight Simulator</div>
+      <div class="analogy-body">
+        A <strong>testnet</strong> is to a blockchain developer what a <strong>flight simulator</strong> is to a pilot. It looks and feels exactly like the real thing — same controls, same physics — but crashing doesn't kill anyone or cost millions. You practice until you're confident, then take the real plane out. <strong>Tenderly's virtual testnet</strong> is like a private flight simulator you own: no waiting for runway clearance (faucet issues), and you can reset it anytime.
+      </div>
+    </div>
+
+    <div class="tip-box">
+      <p>🔧 <strong>Tenderly Virtual Testnet</strong> — For beginners, Cyfrin recommends using Tenderly's virtual testnet rather than public testnets like Sepolia. You spin up a private blockchain fork, fund yourself with unlimited fake ETH in seconds, and test without faucet frustrations. Great for your first transactions.</p>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ═══ 6. TRANSACTION ═══ -->
+  <section class="section" id="transaction">
+    <div class="section-number">06 · Transaction Anatomy</div>
+    <h2 class="section-title">What's Inside a Transaction?</h2>
+
+    <div class="section-body">
+      <p>Every action on the blockchain — sending ETH, calling a function, deploying a contract — is a <span class="kw">transaction</span>. A transaction is essentially a signed data structure that the network validates and records. Let's look at every field:</p>
+    </div>
+
+    <div class="tx-anatomy">
+      <div class="tx-group-label">Identity</div>
+      <div class="tx-field">
+        <span class="tx-key">from</span><span class="tx-colon">:</span>
+        <span class="tx-val-addr">0x742d35Cc6634C0532925a3b844Bc454e...</span>
+        <span class="tx-comment">// sender's address (your wallet)</span>
+      </div>
+      <div class="tx-field">
+        <span class="tx-key">to</span><span class="tx-colon">:</span>
+        <span class="tx-val-addr">0x4e59b44847b379578588920cA78FbF2...</span>
+        <span class="tx-comment">// recipient address (or contract)</span>
+      </div>
+      <div class="tx-group-label">Value</div>
+      <div class="tx-field">
+        <span class="tx-key">value</span><span class="tx-colon">:</span>
+        <span class="tx-val-num">1000000000000000000</span>
+        <span class="tx-comment">// amount in Wei (= 1 ETH)</span>
+      </div>
+      <div class="tx-group-label">Gas</div>
+      <div class="tx-field">
+        <span class="tx-key">gasLimit</span><span class="tx-colon">:</span>
+        <span class="tx-val-num">21000</span>
+        <span class="tx-comment">// max gas you'll allow this tx to use</span>
+      </div>
+      <div class="tx-field">
+        <span class="tx-key">maxFeePerGas</span><span class="tx-colon">:</span>
+        <span class="tx-val-num">30000000000</span>
+        <span class="tx-comment">// max you'll pay per gas unit (gwei)</span>
+      </div>
+      <div class="tx-field">
+        <span class="tx-key">maxPriorityFeePerGas</span><span class="tx-colon">:</span>
+        <span class="tx-val-num">2000000000</span>
+        <span class="tx-comment">// tip to validator for priority</span>
+      </div>
+      <div class="tx-group-label">Data / Control</div>
+      <div class="tx-field">
+        <span class="tx-key">data</span><span class="tx-colon">:</span>
+        <span class="tx-val-muted">0x</span>
+        <span class="tx-comment">// empty for ETH transfer; ABI-encoded for contract calls</span>
+      </div>
+      <div class="tx-field">
+        <span class="tx-key">nonce</span><span class="tx-colon">:</span>
+        <span class="tx-val-num">42</span>
+        <span class="tx-comment">// transaction count from this address (prevents replay)</span>
+      </div>
+      <div class="tx-field">
+        <span class="tx-key">chainId</span><span class="tx-colon">:</span>
+        <span class="tx-val-num">1</span>
+        <span class="tx-comment">// 1=Ethereum, 11155111=Sepolia, 137=Polygon</span>
+      </div>
+      <div class="tx-group-label">Signature (proves you authorized it)</div>
+      <div class="tx-field">
+        <span class="tx-key">v, r, s</span><span class="tx-colon">:</span>
+        <span class="tx-val">ECDSA signature components</span>
+        <span class="tx-comment">// signed with your private key</span>
+      </div>
+    </div>
+
+    <div class="section-body">
+      <p><strong>Transaction Lifecycle — what actually happens after you click Send:</strong></p>
+    </div>
+
+    <ol class="step-list">
+      <li>
+        <div class="step-num">1</div>
+        <div class="step-content">
+          <div class="step-title">You sign the transaction locally</div>
+          <div class="step-desc">MetaMask uses your private key to create a cryptographic signature. The signed transaction is assembled as a raw bytes payload. Your private key never leaves your device.</div>
+        </div>
+      </li>
+      <li>
+        <div class="step-num">2</div>
+        <div class="step-content">
+          <div class="step-title">Broadcast to the mempool</div>
+          <div class="step-desc">MetaMask sends the signed transaction to an Ethereum node. That node gossips it across the network. It sits in the <span class="kw">mempool</span> (memory pool) — a waiting room of unconfirmed transactions.</div>
+        </div>
+      </li>
+      <li>
+        <div class="step-num">3</div>
+        <div class="step-content">
+          <div class="step-title">Validator selects it from the mempool</div>
+          <div class="step-desc">A validator building the next block picks transactions from the mempool — typically prioritizing those with higher priority fees (tips). Higher gas tip = faster inclusion.</div>
+        </div>
+      </li>
+      <li>
+        <div class="step-num">4</div>
+        <div class="step-content">
+          <div class="step-title">Transaction is included in a block</div>
+          <div class="step-desc">The validator includes your tx in a new block, which is proposed and attested to by the network. The block is added to the chain.</div>
+        </div>
+      </li>
+      <li>
+        <div class="step-num">5</div>
+        <div class="step-content">
+          <div class="step-title">Confirmation & finality</div>
+          <div class="step-desc">After your transaction is in a block, each subsequent block added on top is another "confirmation." More confirmations = higher finality certainty. Typically 12 confirmations is considered final on Ethereum.</div>
+        </div>
+      </li>
+      <li>
+        <div class="step-num">6</div>
+        <div class="step-content">
+          <div class="step-title">View on Etherscan</div>
+          <div class="step-desc">Every confirmed transaction gets a <span class="kw2">transaction hash (TxHash)</span> — a unique identifier. Paste it into Etherscan.io to see every detail: sender, receiver, amount, gas used, block number, and timestamp. The public ledger is truly public.</div>
+        </div>
+      </li>
+    </ol>
+
+    <div class="tip-box">
+      <p>🔍 <strong>Block Explorer (Etherscan):</strong> Etherscan is like the world's most open bank statement. Every transaction ever made on Ethereum is there, publicly searchable by address, tx hash, or block number. There is no privacy by default — your full transaction history is visible to anyone who knows your address.</p>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ═══ 7. GAS ═══ -->
+  <section class="section" id="gas">
+    <div class="section-number">07 · Understanding Gas</div>
+    <h2 class="section-title">Gas — The Fuel of Ethereum</h2>
+
+    <div class="section-body">
+      <p>Every operation the EVM executes costs <span class="kw">gas</span>. Gas is the unit that measures the computational effort required for a specific operation. It exists for two reasons: to prevent infinite loops from freezing the network, and to fairly compensate validators for their work.</p>
+    </div>
+
+    <div class="analogy">
+      <div class="analogy-label">🚗 Analogy</div>
+      <div class="analogy-title">Gas as Car Fuel</div>
+      <div class="analogy-body">
+        Imagine Ethereum as a highway and your transaction as a road trip. <strong>Gas</strong> is the fuel your car needs — more complex trips (complex smart contract calls) need more fuel. The <strong>gas price</strong> is the current cost of fuel per litre — it fluctuates with network demand (like petrol prices). You set a <strong>gas limit</strong> as the maximum fuel your tank can hold. The total you pay is: <em>fuel used × price per litre</em>. If you don't use all the fuel, the remainder is refunded. If you run out mid-trip, the transaction fails — and you still pay for the fuel you used.
+      </div>
+    </div>
+
+    <div class="gas-calc">
+      <div class="gas-calc-title">⛽ Gas Cost Formula (EIP-1559)</div>
+      <div class="gas-formula">
+        <div class="gas-box">
+          <div class="gas-box-label">Gas Used</div>
+          <div class="gas-box-val">21,000</div>
+        </div>
+        <div class="gas-op">×</div>
+        <div class="gas-box">
+          <div class="gas-box-label">Base Fee + Priority Fee</div>
+          <div class="gas-box-val">15 gwei</div>
+        </div>
+        <div class="gas-op">=</div>
+        <div class="gas-box" style="border-color:rgba(0,212,170,0.3);">
+          <div class="gas-box-label" style="color:var(--accent2)">Total Cost</div>
+          <div class="gas-box-val" style="color:var(--accent2)">0.000315 ETH</div>
+        </div>
+      </div>
+      <div class="gas-example">
+        <div style="margin-bottom:6px; color:#4a5070">// Example: Simple ETH transfer</div>
+        <span class="hl">gasUsed</span>      = 21,000 units  <span style="color:#4a5070">(minimum for ETH transfer)</span><br/>
+        <span class="hl">baseFee</span>      = 13 gwei       <span style="color:#4a5070">(set by protocol, burned)</span><br/>
+        <span class="hl">priorityFee</span>  = 2 gwei        <span style="color:#4a5070">(your tip to validator)</span><br/>
+        ─────────────────────────────────────────<br/>
+        <span class="hl">totalFee</span>     = 21,000 × 15 gwei = <span class="hl">0.000315 ETH</span><br/>
+        <br/>
+        <span style="color:#4a5070">// Complex smart contract call = 150,000+ gas units</span><br/>
+        <span style="color:#4a5070">// = 0.00225 ETH at same gas price</span>
+      </div>
+    </div>
+
+    <div class="section-body">
+      <p><strong>Key gas concepts to understand:</strong></p>
+    </div>
+
+    <div class="card-grid">
+      <div class="card">
+        <div class="card-icon">🔥</div>
+        <div class="card-title">Base Fee (EIP-1559)</div>
+        <div class="card-body">The minimum fee required for inclusion in the current block. Set algorithmically based on network congestion. This portion is <em>burned</em> (destroyed), reducing ETH supply.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🎯</div>
+        <div class="card-title">Priority Fee (Tip)</div>
+        <div class="card-body">An optional tip paid directly to the validator. Higher tip = validator more likely to include your tx first. Essential during congestion when you need fast inclusion.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">📊</div>
+        <div class="card-title">Gas Limit</div>
+        <div class="card-body">The max gas units you allow this tx to use. For ETH transfer = 21,000. For contract calls = estimate + buffer. If actual gas > limit, tx reverts but you still pay up to the limit.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">💎</div>
+        <div class="card-title">Gwei</div>
+        <div class="card-body">Gas prices are denominated in <span class="kw3">gwei</span> (1 ETH = 1,000,000,000 gwei = 10⁹ gwei). "30 gwei gas price" means you're willing to pay 30 × 10⁻⁹ ETH per unit of gas.</div>
+      </div>
+    </div>
+
+    <div class="section-body" style="margin-top:16px;">
+      <p><strong>ETH denomination units — know these for exams:</strong></p>
+    </div>
+
+    <table class="compare-table">
+      <tr><th>Unit</th><th>Wei Equivalent</th><th>Common Use</th></tr>
+      <tr><td><span class="kw">Wei</span></td><td>1 Wei</td><td>Smallest unit. Used in contract math to avoid decimals.</td></tr>
+      <tr><td><span class="kw3">Gwei</span></td><td>10⁹ Wei</td><td>Gas prices are quoted in gwei (e.g. "30 gwei gas")</td></tr>
+      <tr><td><span class="kw2">ETH</span></td><td>10¹⁸ Wei</td><td>User-facing display. "Send 0.5 ETH"</td></tr>
+    </table>
+
+    <div class="warning-box">
+      <div class="warning-label">⚠️ Out-of-Gas Transactions</div>
+      <div class="warning-body">
+        If a transaction runs out of gas before completing, it <strong>reverts</strong> — all state changes are undone, as if it never happened. However, you still pay for the gas that was consumed. Always set your gas limit slightly above the estimate. Setting it too low = wasted fees. Setting it too high = unused gas is refunded.
+      </div>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ═══ 8. SMART CONTRACTS ═══ -->
+  <section class="section" id="smartcontracts">
+    <div class="section-number">08 · Smart Contracts — Introduction</div>
+    <h2 class="section-title">From Code to On-Chain Program</h2>
+
+    <div class="section-body">
+      <p>When your transaction's <code style="color:var(--accent2)">to</code> field points to a smart contract address instead of a person's wallet, the transaction doesn't just move ETH — it <em>executes code</em>. Smart contracts are programs that live on the blockchain permanently.</p>
+    </div>
+
+    <div class="section-body">
+      <p><strong>The smart contract lifecycle — from code to deployed program:</strong></p>
+    </div>
+
+    <ol class="step-list">
+      <li>
+        <div class="step-num gold">1</div>
+        <div class="step-content">
+          <div class="step-title">Write in Solidity</div>
+          <div class="step-desc">Smart contracts are written in <span class="kw">Solidity</span>, a high-level language created specifically for the EVM. It's influenced by JavaScript and C++. You define state variables (stored on-chain) and functions (callable by users).</div>
+        </div>
+      </li>
+      <li>
+        <div class="step-num gold">2</div>
+        <div class="step-content">
+          <div class="step-title">Compile to Bytecode + ABI</div>
+          <div class="step-desc">The Solidity compiler (<span class="kw3">solc</span>) converts your code into two things: <span class="kw">Bytecode</span> (low-level EVM instructions that get deployed to the chain) and <span class="kw">ABI</span> (Application Binary Interface — a JSON description of the contract's functions that frontends and tools use to call it).</div>
+        </div>
+      </li>
+      <li>
+        <div class="step-num gold">3</div>
+        <div class="step-content">
+          <div class="step-title">Deploy via a transaction</div>
+          <div class="step-desc">Deploying a contract is itself a transaction — you send a tx with <em>no</em> <code style="color:var(--accent2)">to</code> address and the bytecode in the <code style="color:var(--accent2)">data</code> field. The EVM executes this and assigns the contract a permanent address on the blockchain.</div>
+        </div>
+      </li>
+      <li>
+        <div class="step-num gold">4</div>
+        <div class="step-content">
+          <div class="step-title">Contract is now live — immutable and transparent</div>
+          <div class="step-desc">Once deployed, the contract's code is frozen. It runs at its address forever. Anyone can call its public functions. The source code is verifiable on Etherscan. No company can take it down.</div>
+        </div>
+      </li>
+      <li>
+        <div class="step-num gold">5</div>
+        <div class="step-content">
+          <div class="step-title">Users call contract functions via transactions</div>
+          <div class="step-desc">To interact with a deployed contract, you send a transaction where the <code style="color:var(--accent2)">to</code> is the contract address and the <code style="color:var(--accent2)">data</code> field contains ABI-encoded function name and parameters. The EVM executes the function and updates state.</div>
+        </div>
+      </li>
+    </ol>
+
+    <div class="code-block">
+      <div class="code-label">// simple_storage.sol — A minimal Solidity contract</div>
+      <span class="code-comment">// SPDX-License-Identifier: MIT</span><br/>
+      <span class="code-key">pragma solidity</span> <span class="code-num">^0.8.18</span>;<br/>
+      <br/>
+      <span class="code-key">contract</span> <span class="code-val">SimpleStorage</span> {<br/>
+      &nbsp;&nbsp;<span class="code-comment">// State variable — stored permanently on-chain</span><br/>
+      &nbsp;&nbsp;<span class="code-key">uint256</span> <span class="code-val">private</span> storedNumber;<br/>
+      <br/>
+      &nbsp;&nbsp;<span class="code-comment">// Write function — costs gas (modifies state)</span><br/>
+      &nbsp;&nbsp;<span class="code-key">function</span> <span class="code-val">store</span>(<span class="code-key">uint256</span> _number) <span class="code-val">public</span> {<br/>
+      &nbsp;&nbsp;&nbsp;&nbsp;storedNumber = _number;<br/>
+      &nbsp;&nbsp;}<br/>
+      <br/>
+      &nbsp;&nbsp;<span class="code-comment">// Read function — free (no state change)</span><br/>
+      &nbsp;&nbsp;<span class="code-key">function</span> <span class="code-val">retrieve</span>() <span class="code-val">public view returns</span> (<span class="code-key">uint256</span>) {<br/>
+      &nbsp;&nbsp;&nbsp;&nbsp;<span class="code-key">return</span> storedNumber;<br/>
+      &nbsp;&nbsp;}<br/>
+      }
+    </div>
+
+    <div class="callout">
+      <p>💡 <strong>Reading vs. Writing:</strong> Calling a <em>view/pure</em> function (like <code>retrieve()</code>) only reads blockchain state — it's free, no gas needed. Calling a function that modifies state (like <code>store()</code>) requires a transaction with gas, because validators must execute and record the state change.</p>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ═══ 9. USE CASES ═══ -->
+  <section class="section" id="usecases">
+    <div class="section-number">09 · Real-World Use Cases</div>
+    <h2 class="section-title">Transactions in the Real World</h2>
+
+    <div class="section-body">
+      <p>Understanding transactions isn't just theoretical. Here's how each concept you learned maps to real-world blockchain interactions:</p>
+    </div>
+
+    <div class="card-grid">
+      <div class="card">
+        <div class="card-icon">💱</div>
+        <div class="card-title">DEX Trading (Uniswap)</div>
+        <div class="card-body">Swapping ETH for USDC sends a transaction to Uniswap's smart contract. The <code style="font-size:11px">data</code> field encodes <em>swap(ETH, USDC, 100, ...)</em>. The contract executes atomically — either all happens or nothing does.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🏦</div>
+        <div class="card-title">DeFi Lending (Aave)</div>
+        <div class="card-body">Depositing ETH as collateral sends a tx to Aave's contract. It locks your ETH, records your position on-chain, and mints aETH tokens to your wallet — all in a single transaction.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🎨</div>
+        <div class="card-title">NFT Minting</div>
+        <div class="card-body">Minting an NFT calls <code style="font-size:11px">mint()</code> on an ERC-721 contract. The contract records your address as the owner of token ID #XYZ on-chain — publicly verifiable ownership.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🗳️</div>
+        <div class="card-title">DAO Voting</div>
+        <div class="card-body">Voting on a DAO proposal sends a tx to the governance contract. Your vote is recorded on-chain — transparent, tamper-proof, and auditable by anyone forever.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🌍</div>
+        <div class="card-title">Cross-Border Transfer</div>
+        <div class="card-body">Sending USDC from India to Brazil is a simple token transfer transaction. No SWIFT, no 3-day wait, no 5% fee — just a transaction that settles in seconds for cents.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">📜</div>
+        <div class="card-title">Contract Deployment</div>
+        <div class="card-body">When you build your own dApp, deploying it is a tx with bytecode in the data field. Once mined, your contract lives at a permanent address, accessible to anyone on Earth, forever.</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ═══ 10. ADVANTAGES & LIMITATIONS ═══ -->
+  <section class="section" id="advantages">
+    <div class="section-number">10 · Advantages & Limitations</div>
+    <h2 class="section-title">Advantages & Limitations</h2>
+
+    <div class="pros-cons">
+      <div class="pros-box">
+        <h4>✅ Advantages</h4>
+        <ul>
+          <li>Full self-custody — you own your keys, no bank can freeze assets</li>
+          <li>Permissionless — anyone worldwide can create a wallet and transact</li>
+          <li>Censorship-resistant — no entity can block a valid transaction</li>
+          <li>Transparent — all transactions publicly verifiable on Etherscan</li>
+          <li>Borderless — send to any country without exchange controls</li>
+          <li>Composable — contracts call other contracts, creating complex logic from simple pieces</li>
+          <li>Deterministic — same input always produces the same result</li>
+          <li>Immutability — deployed contract code cannot be secretly changed</li>
+        </ul>
+      </div>
+      <div class="cons-box">
+        <h4>❌ Limitations</h4>
+        <ul>
+          <li>Irreversible — mistakes (wrong address, bad contract call) are permanent</li>
+          <li>Gas fees — mainnet fees can be high during peak congestion</li>
+          <li>Key management — losing your SRP means permanent loss of funds</li>
+          <li>UX complexity — managing wallets, gas, testnets is hard for normal users</li>
+          <li>Slow finality — mainnet confirmation takes 12–15 seconds</li>
+          <li>Public by default — no transaction privacy (anyone sees your history)</li>
+          <li>Bugs are permanent — smart contract vulnerabilities can't be patched post-deploy</li>
+          <li>Scam-prone — phishing, fake dApps, honeypot contracts</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ═══ GLOSSARY ═══ -->
+  <section class="section" id="glossary">
+    <div class="section-number">Reference</div>
+    <h2 class="section-title">Key Terms</h2>
+
+    <div class="term-grid">
+      <div class="term-card">
+        <div class="term-name">wallet</div>
+        <div class="term-def">Software that stores your private key and manages your blockchain identity. Does NOT store tokens — they live on-chain.</div>
+      </div>
+      <div class="term-card">
+        <div class="term-name">private key</div>
+        <div class="term-def">A 256-bit secret number. Whoever has it controls the corresponding wallet. NEVER share it.</div>
+      </div>
+      <div class="term-card">
+        <div class="term-name">public address</div>
+        <div class="term-def">Your on-chain identity (like a bank account number). Derived from public key via Keccak-256 hash. Safe to share.</div>
+      </div>
+      <div class="term-card">
+        <div class="term-name">Secret Recovery Phrase</div>
+        <div class="term-def">12–24 words that backup your private key. Losing it = losing funds. Sharing it = losing funds.</div>
+      </div>
+      <div class="term-card">
+        <div class="term-name">EOA</div>
+        <div class="term-def">Externally Owned Account. Controlled by a private key (a human). Can initiate transactions. MetaMask creates EOAs.</div>
+      </div>
+      <div class="term-card">
+        <div class="term-name">self-custody</div>
+        <div class="term-def">You hold your own private keys. No bank or exchange holds them for you. Full control = full responsibility.</div>
+      </div>
+      <div class="term-card">
+        <div class="term-name">transaction</div>
+        <div class="term-def">A signed instruction to the network to change state (send ETH, call contract). Recorded permanently on-chain.</div>
+      </div>
+      <div class="term-card">
+        <div class="term-name">mempool</div>
+        <div class="term-def">Memory pool — the waiting room of unconfirmed transactions broadcast to the network but not yet in a block.</div>
+      </div>
+      <div class="term-card">
+        <div class="term-name">nonce</div>
+        <div class="term-def">The count of transactions sent from an address. Increments with each tx. Prevents replay attacks and orders txs.</div>
+      </div>
+      <div class="term-card">
+        <div class="term-name">gas</div>
+        <div class="term-def">Unit of computational effort. Every EVM opcode costs gas. Measured in units (not ETH).</div>
+      </div>
+      <div class="term-card">
+        <div class="term-name">gwei</div>
+        <div class="term-def">10⁹ Wei. Gas prices quoted in gwei. 1 ETH = 1,000,000,000 gwei.</div>
+      </div>
+      <div class="term-card">
+        <div class="term-name">base fee</div>
+        <div class="term-def">Minimum gas price for block inclusion (EIP-1559). Algorithmically set. Burned (not given to validators).</div>
+      </div>
+      <div class="term-card">
+        <div class="term-name">gas limit</div>
+        <div class="term-def">Max gas you authorize for a transaction. Simple ETH transfer = 21,000. Unused gas is refunded.</div>
+      </div>
+      <div class="term-card">
+        <div class="term-name">TxHash</div>
+        <div class="term-def">Unique identifier of a transaction. Paste in Etherscan to view all details of that transaction.</div>
+      </div>
+      <div class="term-card">
+        <div class="term-name">bytecode</div>
+        <div class="term-def">Low-level EVM instructions. What Solidity compiles down to before deployment. Stored on-chain.</div>
+      </div>
+      <div class="term-card">
+        <div class="term-name">ABI</div>
+        <div class="term-def">Application Binary Interface. JSON description of a contract's functions. Needed by frontends to call the contract correctly.</div>
+      </div>
+      <div class="term-card">
+        <div class="term-name">Etherscan</div>
+        <div class="term-def">Block explorer for Ethereum. Shows all transactions, blocks, and contract code. The public ledger made browsable.</div>
+      </div>
+      <div class="term-card">
+        <div class="term-name">testnet</div>
+        <div class="term-def">Practice blockchain using fake ETH. Sepolia (public) and Tenderly (virtual) are common choices for developers.</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ═══ 11. INTERVIEW POINTS ═══ -->
+  <section class="section" id="interview">
+    <div class="section-number">11 · Exam & Viva</div>
+    <h2 class="section-title">Interview / Viva Quick Points</h2>
+
+    <div class="interview-box">
+      <h4>🎯 Must-Know Bullets for Exams & Interviews</h4>
+      <ul>
+        <li>A blockchain <strong>wallet</strong> doesn't store tokens — it stores the <strong>private key</strong>. Tokens are recorded on-chain against your address.</li>
+        <li>Key derivation is <strong>one-way</strong>: SRP → Private Key → Public Key → Address. You can go down but never up (except with the original SRP).</li>
+        <li>There are two account types on Ethereum: <strong>EOA</strong> (human-controlled, has private key) and <strong>Contract Account</strong> (code-controlled, deployed by a tx).</li>
+        <li><strong>Self-custody</strong> = you hold your own keys. Centralized exchanges (Binance) hold keys for you. "Not your keys, not your coins."</li>
+        <li>A transaction contains: <code>from, to, value, data, nonce, gasLimit, maxFeePerGas, maxPriorityFeePerGas, chainId, signature (v,r,s)</code></li>
+        <li>The <strong>nonce</strong> is a per-address transaction counter. It prevents replay attacks and ensures transactions are processed in order.</li>
+        <li><strong>Gas formula (EIP-1559)</strong>: Total Fee = Gas Used × (Base Fee + Priority Fee). Base fee is burned; priority fee goes to the validator.</li>
+        <li>ETH units: <strong>1 ETH = 10⁹ gwei = 10¹⁸ Wei</strong>. Gas prices are quoted in gwei. Contract math uses Wei.</li>
+        <li>A simple ETH transfer always costs exactly <strong>21,000 gas units</strong>. Complex contract calls cost more (100k–500k+).</li>
+        <li><strong>Out-of-gas</strong>: tx reverts (state changes undone), but you still pay for gas used up to the point of failure.</li>
+        <li>Deploying a contract = tx with <em>no</em> <code>to</code> address and bytecode in the <code>data</code> field. The EVM assigns a new contract address.</li>
+        <li><strong>Read functions</strong> (view/pure) are free — no tx needed. <strong>Write functions</strong> modify state — require a tx with gas.</li>
+        <li><strong>Solidity</strong> → compiled to <strong>Bytecode</strong> (on-chain code) + <strong>ABI</strong> (interface description for callers).</li>
+        <li>Public testnets (Sepolia) use real p2p network with faucets. Virtual testnets (Tenderly) are private forks — instant, unlimited fake ETH.</li>
+        <li><strong>Etherscan</strong> is a block explorer — every transaction, balance, and contract on Ethereum is publicly viewable using a TxHash or address.</li>
+        <li>Transactions go: <em>signed locally → mempool → picked by validator → included in block → confirmed</em>. Each added block = 1 more confirmation.</li>
+      </ul>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ═══ 12. SUMMARY ═══ -->
+  <section class="section" id="summary">
+    <div class="section-number">12 · Summary</div>
+    <h2 class="section-title">Chapter Summary — Quick Revision</h2>
+
+    <div class="summary-box">
+      <p>
+        A <strong>blockchain wallet</strong> holds your <strong>private key</strong> — the cryptographic proof of ownership. Your <strong>public address</strong> is derived from it and safe to share. The <strong>Secret Recovery Phrase</strong> (12–24 words) is the master backup: never share it, never lose it.
+      </p>
+      <br/>
+      <p>
+        Every action on-chain is a <strong>transaction</strong> — a signed data structure containing sender, recipient, value, data, gas parameters, nonce, and signature. It's broadcast to the network, sits in the <strong>mempool</strong>, gets picked by a validator, included in a block, and confirmed. You can track every detail on <strong>Etherscan</strong> using the TxHash.
+      </p>
+      <br/>
+      <p>
+        <strong>Gas</strong> is the cost of computation. It's measured in units, priced in gwei, and calculated as: <em>Gas Used × (Base Fee + Priority Fee)</em>. The base fee is burned; the priority fee goes to the validator. Out-of-gas transactions revert but still cost gas.
+      </p>
+      <br/>
+      <p>
+        Smart contracts are deployed via transactions, written in <strong>Solidity</strong>, compiled to <strong>bytecode</strong>, and become permanent, immutable programs at a blockchain address. <strong>Testnets</strong> (Sepolia, Tenderly) let you practice everything risk-free with fake ETH before touching mainnet.
+      </p>
+    </div>
+
+    <div class="card-grid" style="margin-top: 24px;">
+      <div class="card" style="text-align:center;">
+        <div style="font-size:28px;margin-bottom:8px;">🔑</div>
+        <div class="card-title">Wallets & Keys</div>
+        <div class="card-body">Private key = ownership proof. Public address = identity. SRP = master backup.</div>
+      </div>
+      <div class="card" style="text-align:center;">
+        <div style="font-size:28px;margin-bottom:8px;">📤</div>
+        <div class="card-title">Transactions</div>
+        <div class="card-body">Signed instructions. Contain: from, to, value, data, nonce, gas, signature.</div>
+      </div>
+      <div class="card" style="text-align:center;">
+        <div style="font-size:28px;margin-bottom:8px;">⛽</div>
+        <div class="card-title">Gas</div>
+        <div class="card-body">Computation cost. Gas Used × (Base Fee + Priority Fee). ETH = gwei × 10⁻⁹.</div>
+      </div>
+      <div class="card" style="text-align:center;">
+        <div style="font-size:28px;margin-bottom:8px;">📜</div>
+        <div class="card-title">Smart Contracts</div>
+        <div class="card-body">Solidity → Bytecode → Deploy tx → Permanent on-chain program.</div>
+      </div>
+    </div>
+
+    <div style="text-align:center;padding:32px 0 16px;color:var(--muted);font-size:13px;">
+      <div style="font-size:20px;margin-bottom:8px;">🎓</div>
+      Notes compiled from Cyfrin Updraft · Ethereum Docs · Learn Me A Bitcoin<br/>
+      <span style="color:var(--accent2);">Chapter 2 Complete</span> · <a href="fundch3.html" style="color:var(--accent);text-decoration:none;">Continue to Chapter 3 →</a>
+    </div>
+  </section>
+
+</main>
+
+<script>
+  // Highlight active TOC item on scroll
+  const sections = document.querySelectorAll('.section[id]');
+  const tocLinks = document.querySelectorAll('.toc-item');
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        tocLinks.forEach(l => l.classList.remove('active'));
+        const link = document.querySelector('.toc-item[href="#' + entry.target.id + '"]');
+        if (link) link.classList.add('active');
+      }
+    });
+  }, { threshold: 0.25 });
+  sections.forEach(s => observer.observe(s));
+</script>
+
+</body>
+</html>
