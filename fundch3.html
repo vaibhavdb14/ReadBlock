@@ -1,0 +1,1256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Chapter 3: Blockchain Architecture — ReadBlock</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Playfair+Display:ital,wght@0,700;1,600&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #0e0f14;
+    --surface: #151720;
+    --surface2: #1c1f2e;
+    --surface3: #232840;
+    --accent: #6c63ff;
+    --accent2: #00d4aa;
+    --accent3: #ff6b6b;
+    --accent4: #f9c74f;
+    --text: #e8eaf0;
+    --muted: #8b90a8;
+    --border: rgba(108,99,255,0.2);
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: 'Space Grotesk', sans-serif;
+    background: var(--bg); color: var(--text);
+    line-height: 1.75; font-size: 15px; overflow-x: hidden;
+  }
+  .grid-bg {
+    position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background-image: linear-gradient(rgba(108,99,255,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(108,99,255,0.03) 1px, transparent 1px);
+    background-size: 60px 60px;
+    mask-image: radial-gradient(ellipse at center, black 30%, transparent 80%);
+  }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    position: fixed; left: 0; top: 0; bottom: 0; width: 248px;
+    background: var(--surface); border-right: 1px solid var(--border);
+    overflow-y: auto; z-index: 100; display: flex; flex-direction: column;
+  }
+  .sidebar-top {
+    padding: 20px 20px 16px; border-bottom: 1px solid var(--border);
+    background: rgba(108,99,255,0.04);
+  }
+  .back-link {
+    display: flex; align-items: center; gap: 6px;
+    color: var(--muted); font-size: 12px; text-decoration: none;
+    margin-bottom: 14px; transition: color 0.2s;
+  }
+  .back-link:hover { color: var(--accent2); }
+  .sidebar-badge { font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 600; letter-spacing: 1.5px; color: var(--accent); margin-bottom: 4px; }
+  .sidebar-title { font-size: 14px; font-weight: 600; color: white; line-height: 1.4; }
+  .toc-section-label { padding: 14px 20px 4px; font-size: 9px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: rgba(139,144,168,0.4); }
+  .toc-item {
+    display: flex; align-items: center; gap: 8px; padding: 7px 20px;
+    color: var(--muted); font-size: 12px; text-decoration: none;
+    border-left: 2px solid transparent; transition: all 0.2s; line-height: 1.4;
+  }
+  .toc-item:hover, .toc-item.active { color: var(--accent); border-left-color: var(--accent); background: rgba(108,99,255,0.06); }
+  .toc-num { font-family: 'JetBrains Mono', monospace; font-size: 9px; color: rgba(108,99,255,0.5); min-width: 20px; }
+  .sidebar-footer { margin-top: auto; padding: 16px 20px; border-top: 1px solid var(--border); }
+  .chapter-nav { display: flex; gap: 8px; }
+  .ch-nav-btn {
+    flex: 1; padding: 8px 10px; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; color: var(--muted); font-size: 11px; text-align: center;
+    text-decoration: none; transition: all 0.2s;
+  }
+  .ch-nav-btn:hover { background: var(--surface3); color: var(--text); border-color: var(--accent); }
+  .ch-nav-btn span { display: block; color: var(--accent2); font-size: 9px; margin-bottom: 2px; }
+
+  /* ── Main ── */
+  .main { margin-left: 248px; max-width: 980px; padding: 48px 56px; position: relative; z-index: 1; }
+
+  /* ── Chapter header ── */
+  .chapter-header {
+    margin-bottom: 60px; padding: 48px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 20px; position: relative; overflow: hidden;
+  }
+  .chapter-header::before {
+    content: ''; position: absolute; top: -80px; right: -80px; width: 360px; height: 360px;
+    background: radial-gradient(circle, rgba(108,99,255,0.13) 0%, transparent 70%); border-radius: 50%;
+  }
+  .chapter-header::after {
+    content: ''; position: absolute; bottom: -50px; left: -50px; width: 250px; height: 250px;
+    background: radial-gradient(circle, rgba(0,212,170,0.07) 0%, transparent 70%); border-radius: 50%;
+  }
+  .ch-breadcrumb { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); margin-bottom: 16px; }
+  .ch-breadcrumb a { color: var(--accent2); text-decoration: none; }
+  .ch-breadcrumb a:hover { text-decoration: underline; }
+  .ch-tag { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--accent2); font-weight: 700; margin-bottom: 12px; }
+  .ch-title { font-family: 'Playfair Display', serif; font-size: 44px; line-height: 1.15; color: white; margin-bottom: 16px; }
+  .ch-title em { font-style: italic; color: var(--accent2); }
+  .ch-subtitle { color: var(--muted); font-size: 15px; max-width: 620px; line-height: 1.7; }
+  .ch-meta { display: flex; gap: 12px; margin-top: 28px; flex-wrap: wrap; }
+  .ch-pill { background: var(--surface2); border: 1px solid var(--border); border-radius: 100px; padding: 5px 14px; font-size: 11px; color: var(--muted); }
+  .ch-pill span { color: var(--accent); font-weight: 600; }
+  .ch-topics { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+  .ch-topic-chip { font-size: 11px; padding: 4px 10px; border-radius: 6px; background: rgba(108,99,255,0.1); border: 1px solid rgba(108,99,255,0.2); color: #a8a4ff; font-family: 'JetBrains Mono', monospace; }
+
+  /* ── Sections ── */
+  .section { margin-bottom: 56px; scroll-margin-top: 36px; }
+  .section-number { font-size: 10px; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; font-family: 'JetBrains Mono', monospace; }
+  .section-title { font-family: 'Playfair Display', serif; font-size: 30px; color: white; margin-bottom: 20px; line-height: 1.3; }
+  .sub-section-title { font-size: 18px; font-weight: 600; color: white; margin: 24px 0 12px; padding-left: 14px; border-left: 3px solid var(--accent); }
+  .section-body { color: #c5c9db; }
+  .section-body p { margin-bottom: 14px; }
+  .section-body p:last-child { margin-bottom: 0; }
+
+  /* ── Keywords ── */
+  .kw  { display: inline; background: rgba(108,99,255,0.15); border: 1px solid rgba(108,99,255,0.3); border-radius: 5px; padding: 1px 7px; color: #a8a4ff; font-size: 13px; font-weight: 600; font-family: 'JetBrains Mono', monospace; }
+  .kw2 { display: inline; background: rgba(0,212,170,0.1); border: 1px solid rgba(0,212,170,0.25); border-radius: 5px; padding: 1px 7px; color: var(--accent2); font-size: 13px; font-weight: 600; font-family: 'JetBrains Mono', monospace; }
+  .kw3 { display: inline; background: rgba(249,199,79,0.1); border: 1px solid rgba(249,199,79,0.25); border-radius: 5px; padding: 1px 7px; color: var(--accent4); font-size: 13px; font-weight: 600; font-family: 'JetBrains Mono', monospace; }
+  .kw4 { display: inline; background: rgba(255,107,107,0.1); border: 1px solid rgba(255,107,107,0.25); border-radius: 5px; padding: 1px 7px; color: var(--accent3); font-size: 13px; font-weight: 600; font-family: 'JetBrains Mono', monospace; }
+
+  /* ── Code block ── */
+  .code-block {
+    background: #0a0b10; border: 1px solid rgba(108,99,255,0.2); border-radius: 12px;
+    padding: 18px 22px; margin: 14px 0; font-family: 'JetBrains Mono', monospace;
+    font-size: 12px; line-height: 1.9; overflow-x: auto;
+  }
+  .code-label { font-size: 10px; font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase; color: var(--accent); margin-bottom: 10px; }
+  .c-comment { color: #4a4f6a; } .c-key { color: #a8a4ff; } .c-val { color: var(--accent2); }
+  .c-num { color: var(--accent4); } .c-str { color: #ff8f6b; } .c-op { color: var(--accent3); }
+
+  /* ── Cards ── */
+  .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin: 20px 0; }
+  .card { background: var(--surface2); border: 1px solid rgba(255,255,255,0.06); border-radius: 14px; padding: 20px; transition: all 0.25s; }
+  .card:hover { border-color: rgba(108,99,255,0.35); transform: translateY(-2px); }
+  .card-icon { font-size: 22px; margin-bottom: 10px; }
+  .card-title { font-weight: 600; font-size: 14px; color: white; margin-bottom: 6px; }
+  .card-body { font-size: 13px; color: var(--muted); line-height: 1.6; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 16px 0; }
+
+  /* ── Analogy ── */
+  .analogy { background: linear-gradient(135deg, rgba(0,212,170,0.06), rgba(108,99,255,0.06)); border: 1px solid rgba(0,212,170,0.2); border-radius: 14px; padding: 22px 24px; margin: 18px 0; }
+  .analogy-label { font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--accent2); margin-bottom: 7px; }
+  .analogy-title { font-weight: 600; color: white; font-size: 15px; margin-bottom: 7px; }
+  .analogy-body { color: #b0b8cc; font-size: 14px; line-height: 1.7; }
+
+  /* ── Callout / warning / tip ── */
+  .callout { background: rgba(108,99,255,0.07); border-left: 3px solid var(--accent); border-radius: 0 10px 10px 0; padding: 14px 18px; margin: 14px 0; }
+  .callout p { font-size: 14px; color: #c0c8de; margin: 0; line-height: 1.7; }
+  .warning-box { background: rgba(255,107,107,0.07); border: 1px solid rgba(255,107,107,0.25); border-left: 3px solid var(--accent3); border-radius: 0 12px 12px 0; padding: 16px 20px; margin: 16px 0; }
+  .warning-label { font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--accent3); margin-bottom: 6px; }
+  .warning-body { font-size: 13px; color: #d4a0a0; line-height: 1.7; }
+  .warning-body ul { padding-left: 16px; margin-top: 6px; }
+  .warning-body li { margin-bottom: 5px; }
+  .tip-box { background: rgba(249,199,79,0.06); border: 1px solid rgba(249,199,79,0.2); border-left: 3px solid var(--accent4); border-radius: 0 10px 10px 0; padding: 14px 18px; margin: 14px 0; }
+  .tip-box p { font-size: 13px; color: #d4c080; margin: 0; line-height: 1.7; }
+
+  /* ── Step list ── */
+  .step-list { list-style: none; margin: 16px 0; }
+  .step-list li { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 16px; }
+  .step-num { flex-shrink: 0; width: 28px; height: 28px; background: var(--accent); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: white; margin-top: 1px; }
+  .step-num.teal { background: var(--accent2); }
+  .step-num.gold { background: var(--accent4); color: #1a1200; }
+  .step-num.red { background: var(--accent3); }
+  .step-content { flex: 1; }
+  .step-title { font-weight: 600; color: white; font-size: 14px; }
+  .step-desc { color: var(--muted); font-size: 13px; margin-top: 3px; line-height: 1.6; }
+
+  /* ── Diagram ── */
+  .diagram-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 24px; margin: 20px 0; overflow-x: auto; }
+  .diagram-caption { font-size: 12px; color: var(--muted); text-align: center; margin-top: 10px; font-style: italic; }
+
+  /* ── Table ── */
+  .compare-table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13px; }
+  .compare-table th { background: var(--surface2); color: var(--accent); padding: 10px 14px; text-align: left; font-size: 10px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; border-bottom: 1px solid var(--border); }
+  .compare-table td { padding: 10px 14px; color: #b0b8cc; border-bottom: 1px solid rgba(108,99,255,0.07); vertical-align: top; }
+  .compare-table tr:hover td { background: rgba(108,99,255,0.03); }
+  .good { color: var(--accent2); } .bad { color: var(--accent3); } .mid { color: var(--accent4); }
+
+  /* ── Term grid ── */
+  .term-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin: 16px 0; }
+  .term-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+  .term-name { font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 600; color: var(--accent2); margin-bottom: 4px; }
+  .term-def { font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+  /* ── Pros/Cons ── */
+  .pros-cons { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 16px 0; }
+  .pros-box { background: rgba(0,212,170,0.05); border: 1px solid rgba(0,212,170,0.18); border-radius: 12px; padding: 18px; }
+  .cons-box { background: rgba(255,107,107,0.05); border: 1px solid rgba(255,107,107,0.18); border-radius: 12px; padding: 18px; }
+  .pros-box h4 { color: var(--accent2); font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 12px; }
+  .cons-box h4 { color: var(--accent3); font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 12px; }
+  .pros-box ul, .cons-box ul { list-style: none; }
+  .pros-box li, .cons-box li { font-size: 13px; color: #b0b8cc; margin-bottom: 7px; padding-left: 16px; position: relative; }
+  .pros-box li::before { content: '✓'; position: absolute; left: 0; color: var(--accent2); font-weight: 700; }
+  .cons-box li::before { content: '✗'; position: absolute; left: 0; color: var(--accent3); font-weight: 700; }
+
+  /* ── Interview box ── */
+  .interview-box { background: var(--surface2); border: 1px solid rgba(249,199,79,0.2); border-left: 3px solid var(--accent4); border-radius: 12px; padding: 24px; margin: 16px 0; }
+  .interview-box h4 { color: var(--accent4); font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 14px; }
+  .interview-box ul { list-style: none; }
+  .interview-box li { font-size: 13px; color: #c0c8de; margin-bottom: 9px; padding-left: 18px; position: relative; line-height: 1.65; }
+  .interview-box li::before { content: '→'; position: absolute; left: 0; color: var(--accent4); }
+
+  /* ── Summary ── */
+  .summary-box { background: linear-gradient(135deg, rgba(108,99,255,0.08), rgba(0,212,170,0.05)); border: 1px solid var(--border); border-radius: 16px; padding: 28px; margin: 16px 0; }
+  .summary-box p { font-size: 14px; color: #b8c0d8; line-height: 1.85; }
+
+  /* ── Hash viz ── */
+  .hash-demo {
+    background: #0a0b10; border: 1px solid rgba(108,99,255,0.2); border-radius: 12px;
+    padding: 20px; margin: 14px 0; font-family: 'JetBrains Mono', monospace; font-size: 12px;
+  }
+  .hash-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+  .hash-input { color: #d4c080; }
+  .hash-arrow { color: rgba(108,99,255,0.6); font-size: 16px; }
+  .hash-output { color: var(--accent2); word-break: break-all; }
+  .hash-note { font-size: 11px; color: #4a4f6a; margin-top: 8px; }
+
+  /* ── EIP timeline ── */
+  .eip-flow { display: flex; gap: 0; margin: 16px 0; flex-wrap: wrap; }
+  .eip-stage {
+    flex: 1; min-width: 100px; padding: 12px; text-align: center;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-right: none; position: relative;
+  }
+  .eip-stage:first-child { border-radius: 8px 0 0 8px; }
+  .eip-stage:last-child { border-radius: 0 8px 8px 0; border-right: 1px solid var(--border); }
+  .eip-stage::after {
+    content: '›'; position: absolute; right: -10px; top: 50%; transform: translateY(-50%);
+    font-size: 18px; color: var(--accent); z-index: 2; background: var(--surface2); padding: 0 2px;
+  }
+  .eip-stage:last-child::after { display: none; }
+  .eip-stage-num { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--accent); font-weight: 600; margin-bottom: 4px; }
+  .eip-stage-name { font-size: 12px; color: white; font-weight: 600; }
+  .eip-stage-desc { font-size: 10px; color: var(--muted); margin-top: 3px; }
+
+  /* ── Divider ── */
+  .divider { height: 1px; background: rgba(108,99,255,0.1); margin: 52px 0; }
+
+  /* ── Stat cards ── */
+  .stat-row { display: flex; gap: 14px; margin: 16px 0; flex-wrap: wrap; }
+  .stat-card { flex: 1; min-width: 140px; background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 16px; text-align: center; }
+  .stat-val { font-family: 'JetBrains Mono', monospace; font-size: 22px; font-weight: 600; color: white; margin-bottom: 4px; }
+  .stat-val span { color: var(--accent2); }
+  .stat-label { font-size: 11px; color: var(--muted); }
+
+  /* ── Gas deep dive ── */
+  .gas-box-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 14px 0; }
+  .gas-box { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; text-align: center; }
+  .gas-box-label { font-size: 9px; color: var(--muted); margin-bottom: 3px; letter-spacing: 1px; text-transform: uppercase; }
+  .gas-box-val { font-family: 'JetBrains Mono', monospace; font-size: 15px; font-weight: 600; color: white; }
+  .gas-op { font-size: 18px; color: var(--accent); font-weight: 700; }
+
+  /* ── Responsive ── */
+  @media (max-width: 900px) {
+    .sidebar { display: none; }
+    .main { margin-left: 0; padding: 28px 20px; }
+    .two-col, .pros-cons { grid-template-columns: 1fr; }
+    .ch-title { font-size: 32px; }
+    .eip-flow { flex-direction: column; }
+    .eip-stage { border-right: 1px solid var(--border); border-bottom: none; border-radius: 0; }
+    .eip-stage:first-child { border-radius: 8px 8px 0 0; }
+    .eip-stage:last-child { border-radius: 0 0 8px 8px; border-bottom: 1px solid var(--border); }
+    .eip-stage::after { content: '↓'; right: auto; left: 50%; top: auto; bottom: -12px; }
+  }
+</style>
+</head>
+<body>
+<div class="grid-bg"></div>
+
+<!-- ═══ SIDEBAR ═══ -->
+<nav class="sidebar">
+  <div class="sidebar-top">
+    <a href="index.html" class="back-link">← Back to ReadBlock</a>
+    <div class="sidebar-badge">CH 03 · FUNDAMENTALS</div>
+    <div class="sidebar-title">Blockchain Architecture</div>
+  </div>
+  <div class="toc-section-label">Sections</div>
+  <a class="toc-item" href="#intro"><span class="toc-num">01</span>Introduction</a>
+  <a class="toc-item" href="#consensus"><span class="toc-num">02</span>Consensus Fundamentals</a>
+  <a class="toc-item" href="#pow"><span class="toc-num">03</span>Proof of Work</a>
+  <a class="toc-item" href="#signatures"><span class="toc-num">04</span>Cryptographic Signatures</a>
+  <a class="toc-item" href="#pos"><span class="toc-num">05</span>Proof of Stake</a>
+  <a class="toc-item" href="#powvpos"><span class="toc-num">06</span>PoW vs PoS</a>
+  <a class="toc-item" href="#vulnerabilities"><span class="toc-num">07</span>Vulnerabilities</a>
+  <a class="toc-item" href="#forks"><span class="toc-num">08</span>Hard Forks</a>
+  <a class="toc-item" href="#eips"><span class="toc-num">09</span>EIPs & ERCs</a>
+  <a class="toc-item" href="#gasdeep"><span class="toc-num">10</span>Gas In Depth</a>
+  <a class="toc-item" href="#txlifecycle"><span class="toc-num">11</span>Transaction Lifecycle</a>
+  <a class="toc-item" href="#abstraction"><span class="toc-num">12</span>Account Abstraction</a>
+  <div class="toc-section-label">Revision</div>
+  <a class="toc-item" href="#glossary"><span class="toc-num">📖</span>Key Terms</a>
+  <a class="toc-item" href="#interview"><span class="toc-num">🎯</span>Interview Points</a>
+  <a class="toc-item" href="#summary"><span class="toc-num">∑</span>Summary</a>
+  <div class="sidebar-footer">
+    <div class="chapter-nav">
+      <a href="fundch2.html" class="ch-nav-btn"><span>← Prev</span>Ch 2: Transactions</a>
+      <a href="fundch4.html" class="ch-nav-btn"><span>Next →</span>Ch 4: Use Cases</a>
+    </div>
+  </div>
+</nav>
+
+<!-- ═══ MAIN ═══ -->
+<main class="main">
+
+  <!-- Header -->
+  <div class="chapter-header">
+    <div class="ch-breadcrumb">
+      <a href="index.html">ReadBlock</a> <span>›</span>
+      <a href="index.html#curriculum">Level 0 — Fundamentals</a> <span>›</span> Chapter 3
+    </div>
+    <div class="ch-tag">Cyfrin Updraft · Blockchain Basics · Chapter 3</div>
+    <h1 class="ch-title">Blockchain <em>Architecture</em></h1>
+    <p class="ch-subtitle">The deep technical core — from consensus mechanisms and cryptographic signatures to 51% attacks, hard forks, EIPs, gas internals, and account abstraction.</p>
+    <div class="ch-meta">
+      <div class="ch-pill">Lessons: <span>13</span></div>
+      <div class="ch-pill">Level: <span>Intermediate</span></div>
+      <div class="ch-pill">Exam Ready: <span>✓</span></div>
+    </div>
+    <div class="ch-topics">
+      <span class="ch-topic-chip">consensus</span>
+      <span class="ch-topic-chip">PoW</span>
+      <span class="ch-topic-chip">PoS</span>
+      <span class="ch-topic-chip">hashing</span>
+      <span class="ch-topic-chip">signatures</span>
+      <span class="ch-topic-chip">51% attack</span>
+      <span class="ch-topic-chip">MEV</span>
+      <span class="ch-topic-chip">hard forks</span>
+      <span class="ch-topic-chip">EIP / ERC</span>
+      <span class="ch-topic-chip">gas</span>
+      <span class="ch-topic-chip">account abstraction</span>
+    </div>
+  </div>
+
+  <!-- ═══ 1. INTRO ═══ -->
+  <section class="section" id="intro">
+    <div class="section-number">01 · Introduction</div>
+    <h2 class="section-title">What is Blockchain Architecture?</h2>
+    <div class="section-body">
+      <p>You now know <em>what</em> a blockchain is and <em>how to send transactions</em>. This chapter answers the deeper question: <strong>HOW does it all actually work under the hood?</strong> How do thousands of computers around the world agree without a leader? How is cheating made impossible? How does the network evolve without breaking?</p>
+      <p>This is the technical core — and understanding it deeply is what separates someone who <em>uses</em> blockchain from someone who can <em>build</em> on it, <em>audit</em> it, or <em>explain</em> it in an interview.</p>
+    </div>
+    <div class="card-grid">
+      <div class="card"><div class="card-icon">🤝</div><div class="card-title">Consensus</div><div class="card-body">How thousands of nodes agree on the truth without trusting each other.</div></div>
+      <div class="card"><div class="card-icon">⛏️</div><div class="card-title">PoW & PoS</div><div class="card-body">The two dominant methods of making cheating economically irrational.</div></div>
+      <div class="card"><div class="card-icon">✍️</div><div class="card-title">Cryptography</div><div class="card-body">Hashes and signatures that make identity and data integrity mathematically provable.</div></div>
+      <div class="card"><div class="card-icon">⚠️</div><div class="card-title">Vulnerabilities</div><div class="card-body">51% attacks, MEV, replay attacks — and why they're economically irrational at scale.</div></div>
+      <div class="card"><div class="card-icon">🔀</div><div class="card-title">Forks & Standards</div><div class="card-body">How blockchains upgrade safely via hard forks, EIPs, and ERCs.</div></div>
+      <div class="card"><div class="card-icon">🧩</div><div class="card-title">Account Abstraction</div><div class="card-body">The next evolution of wallets — smart wallets, social recovery, and sponsored gas.</div></div>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ═══ 2. CONSENSUS ═══ -->
+  <section class="section" id="consensus">
+    <div class="section-number">02 · Consensus Fundamentals</div>
+    <h2 class="section-title">How Thousands of Computers Agree</h2>
+    <div class="section-body">
+      <p>The core challenge of any decentralized system is the <span class="kw">consensus problem</span>: how do you get thousands of computers, run by strangers who don't trust each other, to all agree on the same version of truth — without a central authority to decide?</p>
+    </div>
+
+    <div class="analogy">
+      <div class="analogy-label">🏛️ Analogy</div>
+      <div class="analogy-title">The Byzantine Generals Problem</div>
+      <div class="analogy-body">
+        Imagine 10 generals surrounding a city who must all agree to attack simultaneously to win. They can only communicate by messenger, and some generals might be traitors who send conflicting messages. <strong>Blockchain consensus</strong> solves this exact problem at internet scale — thousands of "generals" (nodes) must agree on the same ledger despite not knowing which ones are malicious. The solution: make cheating so <em>expensive</em> that it's never worth it.
+      </div>
+    </div>
+
+    <div class="sub-section-title">Sybil Resistance</div>
+    <div class="section-body">
+      <p>Without protection, an attacker could create <em>millions of fake identities</em> (nodes) and overwhelm the network with false information — this is called a <span class="kw4">Sybil attack</span>. Blockchains prevent this with <span class="kw">Sybil resistance</span>: a mechanism that makes creating meaningful fake identities <strong>costly</strong>.</p>
+    </div>
+    <div class="two-col">
+      <div class="card" style="border-color:rgba(249,199,79,0.3)">
+        <div class="card-icon">⛏️</div>
+        <div class="card-title">PoW Sybil Resistance</div>
+        <div class="card-body">Each fake identity needs real computing power (hardware + electricity). Creating a million fake miners requires a million times the hardware and electricity cost.</div>
+      </div>
+      <div class="card" style="border-color:rgba(0,212,170,0.3)">
+        <div class="card-icon">💎</div>
+        <div class="card-title">PoS Sybil Resistance</div>
+        <div class="card-body">Each fake validator needs 32 real ETH staked. Creating a million fake validators requires 32 million ETH worth of real capital — economically irrational.</div>
+      </div>
+    </div>
+
+    <div class="sub-section-title">Finality</div>
+    <div class="section-body">
+      <p><span class="kw2">Finality</span> is the guarantee that a confirmed transaction can never be reversed. Once a transaction achieves finality, it becomes a permanent, irreversible part of the ledger. Different consensus mechanisms achieve finality differently:</p>
+    </div>
+    <div class="card-grid">
+      <div class="card">
+        <div class="card-icon">📊</div>
+        <div class="card-title">Probabilistic Finality (PoW)</div>
+        <div class="card-body">Bitcoin becomes increasingly "final" with each added block. After 6 blocks (~60 min), reversing is computationally impossible in practice. Never mathematically final — just astronomically improbable.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">✅</div>
+        <div class="card-title">Economic Finality (PoS)</div>
+        <div class="card-body">Ethereum achieves finality every ~12.8 minutes (2 epochs). Once finalized by ²⁄₃ of validators, reversing would require burning over $10 billion of staked ETH — making it economically final.</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ═══ 3. POW ═══ -->
+  <section class="section" id="pow">
+    <div class="section-number">03 · Proof of Work</div>
+    <h2 class="section-title">How Proof of Work Blockchains Work</h2>
+    <div class="section-body">
+      <p><span class="kw">Proof of Work (PoW)</span> is the original consensus mechanism, invented by Bitcoin. The key idea: to add a block to the chain, you must prove you did a large amount of computational work — making it costly to cheat.</p>
+    </div>
+
+    <div class="sub-section-title">Cryptographic Hashing — The Foundation</div>
+    <div class="section-body">
+      <p>A <span class="kw">cryptographic hash function</span> takes any input and produces a fixed-length output (the hash). It has three critical properties:</p>
+    </div>
+    <div class="card-grid">
+      <div class="card">
+        <div class="card-icon">⚡</div>
+        <div class="card-title">Deterministic</div>
+        <div class="card-body">Same input → always same output. "Hello" always hashes to the same value, every time, on every computer.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🔀</div>
+        <div class="card-title">Avalanche Effect</div>
+        <div class="card-body">Tiny change in input → completely different output. "Hello" vs "hello" produce entirely different hashes.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🔒</div>
+        <div class="card-title">One-Way (Irreversible)</div>
+        <div class="card-body">You cannot reverse-engineer the input from the output. Given the hash, finding the original data requires brute force.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🆔</div>
+        <div class="card-title">Fixed Output Size</div>
+        <div class="card-body">SHA-256 always produces 256 bits. Keccak-256 (Ethereum) always produces 256 bits. Regardless of input size.</div>
+      </div>
+    </div>
+
+    <div class="hash-demo">
+      <div class="code-label">SHA-256 Avalanche Effect — One Character Change → Completely Different Hash</div>
+      <div class="hash-row">
+        <span class="hash-input">"Hello"</span>
+        <span class="hash-arrow">→</span>
+        <span class="hash-output">185f8db32921bd46d35815d3a08b30a71eb78be25be33266e1db9e2d89bec5a3</span>
+      </div>
+      <div class="hash-row">
+        <span class="hash-input">"hello"</span>
+        <span class="hash-arrow">→</span>
+        <span class="hash-output">2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824</span>
+      </div>
+      <div class="hash-row">
+        <span class="hash-input">"hello world"</span>
+        <span class="hash-arrow">→</span>
+        <span class="hash-output">b94d27b9934d3e08a52e52d7da7dabfac484efe04294e576cb9b6c2d4a1f3b76</span>
+      </div>
+      <div class="hash-note">// Any change — even one character — produces a completely unrelated hash. This is how tampering is instantly detectable.</div>
+    </div>
+
+    <div class="sub-section-title">Mining — The Puzzle</div>
+    <div class="section-body">
+      <p>A block's hash must begin with a certain number of zeros (the <span class="kw">difficulty target</span>). Since you can't predict what input produces a specific hash, miners try billions of inputs per second by varying a <span class="kw3">nonce</span> (a random number) until they find a hash that meets the target. First to find it wins the block reward.</p>
+    </div>
+
+    <ol class="step-list">
+      <li>
+        <div class="step-num">1</div>
+        <div class="step-content">
+          <div class="step-title">Collect transactions from the mempool</div>
+          <div class="step-desc">The miner gathers pending transactions and assembles them into a candidate block.</div>
+        </div>
+      </li>
+      <li>
+        <div class="step-num">2</div>
+        <div class="step-content">
+          <div class="step-title">Set the block header fields</div>
+          <div class="step-desc">Block includes: previous block's hash, Merkle root of transactions, timestamp, difficulty, and a nonce starting at 0.</div>
+        </div>
+      </li>
+      <li>
+        <div class="step-num">3</div>
+        <div class="step-content">
+          <div class="step-title">Hash the block header — check if it meets target</div>
+          <div class="step-desc">Compute SHA-256(SHA-256(block_header)). If the result starts with enough zeros → found! If not → increment nonce and try again.</div>
+        </div>
+      </li>
+      <li>
+        <div class="step-num">4</div>
+        <div class="step-content">
+          <div class="step-title">Broadcast the winning block</div>
+          <div class="step-desc">Winner broadcasts the block. Other nodes verify instantly (hashing is fast to verify, slow to find) and accept it.</div>
+        </div>
+      </li>
+      <li>
+        <div class="step-num">5</div>
+        <div class="step-content">
+          <div class="step-title">Earn the block reward</div>
+          <div class="step-desc">The miner earns the block reward (new coins) + all transaction fees from included transactions. This incentivizes honest participation.</div>
+        </div>
+      </li>
+    </ol>
+
+    <div class="callout">
+      <p>🔗 <strong>Why changing old blocks is impossible:</strong> Each block contains the previous block's hash. Change block #500's data → its hash changes → block #501 (which referenced the old hash) is now invalid → all subsequent blocks break. To rewrite history, an attacker must redo ALL the PoW for all blocks since the target — computationally infeasible against an honest majority.</p>
+    </div>
+
+    <div class="diagram-wrap">
+      <svg width="100%" viewBox="0 0 680 160" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="a1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M2 1L8 5L2 9" fill="none" stroke="#6c63ff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        </defs>
+        <!-- Block 1 -->
+        <rect x="20" y="30" width="160" height="100" rx="10" fill="#1c1f2e" stroke="#6c63ff" stroke-width="1"/>
+        <text x="100" y="56" text-anchor="middle" fill="#a8a4ff" font-size="11" font-family="Space Grotesk" font-weight="600">Block #499</text>
+        <text x="100" y="74" text-anchor="middle" fill="#6b7088" font-size="9" font-family="JetBrains Mono">Prev: 0x0000</text>
+        <text x="100" y="90" text-anchor="middle" fill="#6b7088" font-size="9" font-family="JetBrains Mono">Nonce: 284729</text>
+        <text x="100" y="106" text-anchor="middle" fill="#6b7088" font-size="9" font-family="JetBrains Mono">Txs: [A→B…]</text>
+        <text x="100" y="122" text-anchor="middle" fill="#f9c74f" font-size="9" font-family="JetBrains Mono">Hash: 0x0000a3f…</text>
+        <!-- arrow -->
+        <line x1="180" y1="80" x2="218" y2="80" stroke="#6c63ff" stroke-width="1.5" marker-end="url(#a1)"/>
+        <!-- Block 2 -->
+        <rect x="218" y="30" width="160" height="100" rx="10" fill="#1c1f2e" stroke="#6c63ff" stroke-width="1"/>
+        <text x="298" y="56" text-anchor="middle" fill="#a8a4ff" font-size="11" font-family="Space Grotesk" font-weight="600">Block #500</text>
+        <text x="298" y="74" text-anchor="middle" fill="#f9c74f" font-size="9" font-family="JetBrains Mono">Prev: 0x0000a3f…</text>
+        <text x="298" y="90" text-anchor="middle" fill="#6b7088" font-size="9" font-family="JetBrains Mono">Nonce: 918432</text>
+        <text x="298" y="106" text-anchor="middle" fill="#6b7088" font-size="9" font-family="JetBrains Mono">Txs: [C→D…]</text>
+        <text x="298" y="122" text-anchor="middle" fill="#00d4aa" font-size="9" font-family="JetBrains Mono">Hash: 0x000082c…</text>
+        <!-- arrow -->
+        <line x1="378" y1="80" x2="416" y2="80" stroke="#6c63ff" stroke-width="1.5" marker-end="url(#a1)"/>
+        <!-- Block 3 -->
+        <rect x="416" y="30" width="160" height="100" rx="10" fill="#1c1f2e" stroke="#00d4aa" stroke-width="1.5"/>
+        <text x="496" y="56" text-anchor="middle" fill="#00d4aa" font-size="11" font-family="Space Grotesk" font-weight="600">Block #501</text>
+        <text x="496" y="74" text-anchor="middle" fill="#00d4aa" font-size="9" font-family="JetBrains Mono">Prev: 0x000082c…</text>
+        <text x="496" y="90" text-anchor="middle" fill="#6b7088" font-size="9" font-family="JetBrains Mono">Nonce: 2847193</text>
+        <text x="496" y="106" text-anchor="middle" fill="#6b7088" font-size="9" font-family="JetBrains Mono">Txs: [E→F…]</text>
+        <text x="496" y="122" text-anchor="middle" fill="#6b7088" font-size="9" font-family="JetBrains Mono">Hash: 0x00001b9…</text>
+        <!-- arrow -->
+        <line x1="576" y1="80" x2="610" y2="80" stroke="#6c63ff" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#a1)"/>
+        <text x="635" y="84" fill="rgba(108,99,255,0.4)" font-size="10" font-family="Space Grotesk">…</text>
+      </svg>
+      <div class="diagram-caption">Each block's "Prev Hash" field links it to the previous block. Tampering with any block breaks the entire chain after it.</div>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ═══ 4. SIGNATURES ═══ -->
+  <section class="section" id="signatures">
+    <div class="section-number">04 · Cryptographic Signatures</div>
+    <h2 class="section-title">How Digital Signatures Work</h2>
+    <div class="section-body">
+      <p>When you send a transaction, how does the network know it's really <em>you</em> authorizing it — and not someone else pretending to be you? The answer is <span class="kw">digital signatures</span> using <span class="kw2">ECDSA</span> (Elliptic Curve Digital Signature Algorithm).</p>
+    </div>
+
+    <div class="analogy">
+      <div class="analogy-label">🖋️ Analogy</div>
+      <div class="analogy-title">The Wax Seal Analogy</div>
+      <div class="analogy-body">
+        In medieval times, a king would seal a letter with wax imprinted by his unique signet ring — proof that the letter came from him. Anyone who knew the king's seal could verify it was authentic, but only the king with his ring could create that exact seal. A <strong>digital signature</strong> works identically: your <strong>private key</strong> is the signet ring (only you have it), the <strong>signature</strong> is the wax seal (anyone can verify it with your public key), and the transaction is the letter.
+      </div>
+    </div>
+
+    <ol class="step-list">
+      <li>
+        <div class="step-num teal">1</div>
+        <div class="step-content">
+          <div class="step-title">Hash the message</div>
+          <div class="step-desc">The transaction data is hashed using Keccak-256, producing a 32-byte digest. This is what actually gets signed — not the full data.</div>
+        </div>
+      </li>
+      <li>
+        <div class="step-num teal">2</div>
+        <div class="step-content">
+          <div class="step-title">Sign with private key → produce signature (v, r, s)</div>
+          <div class="step-desc">The ECDSA algorithm uses your private key + the message hash to produce three values: <span class="kw">v</span> (recovery id), <span class="kw">r</span>, and <span class="kw">s</span>. This is the digital signature. Your private key never leaves your device.</div>
+        </div>
+      </li>
+      <li>
+        <div class="step-num teal">3</div>
+        <div class="step-content">
+          <div class="step-title">Anyone can verify with public key</div>
+          <div class="step-desc">Given the signature (v, r, s) + message hash, any node can mathematically verify it was signed by the holder of the corresponding private key — and recover the signer's public address. No private key exposure required.</div>
+        </div>
+      </li>
+      <li>
+        <div class="step-num teal">4</div>
+        <div class="step-content">
+          <div class="step-title">Integrity is guaranteed</div>
+          <div class="step-desc">Any modification to the transaction data changes its hash → the signature becomes invalid. You cannot forge a signature for a message you didn't sign, and you cannot modify a signed message without detection.</div>
+        </div>
+      </li>
+    </ol>
+
+    <div class="callout">
+      <p>💡 <strong>Why ECDSA not RSA?</strong> Elliptic Curve cryptography provides equivalent security to RSA but with much smaller key sizes. A 256-bit ECDSA key is as secure as a 3072-bit RSA key — critical when every byte costs gas on-chain.</p>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ═══ 5. POS ═══ -->
+  <section class="section" id="pos">
+    <div class="section-number">05 · Proof of Stake</div>
+    <h2 class="section-title">How Proof of Stake Works</h2>
+    <div class="section-body">
+      <p><span class="kw2">Proof of Stake (PoS)</span> is Ethereum's current consensus mechanism (since "The Merge" in September 2022). Instead of burning electricity to prove commitment, validators lock up real ETH as collateral. This economic stake is what discourages dishonesty.</p>
+    </div>
+
+    <div class="stat-row">
+      <div class="stat-card">
+        <div class="stat-val">32<span> ETH</span></div>
+        <div class="stat-label">Minimum stake per validator</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val">12<span>s</span></div>
+        <div class="stat-label">Slot time (one block opportunity)</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val">32<span> slots</span></div>
+        <div class="stat-label">= 1 Epoch (~6.4 min)</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val">2<span> epochs</span></div>
+        <div class="stat-label">= Finality (~12.8 min)</div>
+      </div>
+    </div>
+
+    <div class="sub-section-title">Key PoS Concepts</div>
+    <div class="card-grid">
+      <div class="card">
+        <div class="card-icon">💎</div>
+        <div class="card-title">Staking</div>
+        <div class="card-body">Locking ≥32 ETH in the deposit contract to become a validator. This stake is the economic collateral — the "skin in the game."</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🎲</div>
+        <div class="card-title">Validator Selection</div>
+        <div class="card-body">One validator is pseudo-randomly selected per slot to propose a block. More stake does NOT directly increase your chance — it's weighted but randomized via RANDAO.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">📋</div>
+        <div class="card-title">Attestation</div>
+        <div class="card-body">The other validators (attesters) vote on whether the proposed block is valid. ²⁄₃ must agree for a checkpoint to be justified and then finalized.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">⚔️</div>
+        <div class="card-title">Slashing</div>
+        <div class="card-body">If a validator behaves maliciously (e.g., signs two different blocks for the same slot), their staked ETH is "slashed" (partially destroyed) and they are ejected from the validator set.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🏛️</div>
+        <div class="card-title">Epochs & Checkpoints</div>
+        <div class="card-body">32 slots = 1 epoch. At the end of each epoch, a checkpoint is created. Two consecutive justified checkpoints = finalized. Finalized blocks cannot be reverted without slashing.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">💰</div>
+        <div class="card-title">Rewards</div>
+        <div class="card-body">Validators earn rewards for proposing blocks and attesting correctly. They also earn priority fees (tips) from transactions in their proposed block.</div>
+      </div>
+    </div>
+
+    <div class="analogy">
+      <div class="analogy-label">🏦 Analogy</div>
+      <div class="analogy-title">PoS as a Security Deposit</div>
+      <div class="analogy-body">
+        Imagine a bank where anyone can become a loan officer by depositing $1 million as a bond. If they approve fraudulent loans, they lose their bond. The bigger your deposit, the more you're trusted — but if you cheat, you lose everything. <strong>Proof of Stake</strong> works the same way: validators put up real ETH (the bond), propose blocks honestly to earn fees, and face slashing (losing their bond) if they cheat. Honest behavior is profitable; cheating is financially catastrophic.
+      </div>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ═══ 6. PoW vs PoS ═══ -->
+  <section class="section" id="powvpos">
+    <div class="section-number">06 · PoW vs PoS Comparison</div>
+    <h2 class="section-title">Proof of Work vs Proof of Stake</h2>
+
+    <table class="compare-table">
+      <tr><th>Feature</th><th>Proof of Work (Bitcoin)</th><th>Proof of Stake (Ethereum)</th></tr>
+      <tr><td>Sybil resistance</td><td>Computing power (hardware+electricity)</td><td>Capital (staked ETH)</td></tr>
+      <tr><td>Energy usage</td><td class="bad">Extremely high (country-level)</td><td class="good">~99.95% less than PoW</td></tr>
+      <tr><td>Block time</td><td>~10 minutes (Bitcoin)</td><td class="good">~12 seconds</td></tr>
+      <tr><td>Finality</td><td class="mid">Probabilistic (~60 min for 6 blocks)</td><td class="good">Economic (~12.8 min, 2 epochs)</td></tr>
+      <tr><td>Attack cost</td><td>Majority of global hashrate</td><td class="good">&gt;½ of all staked ETH (~$10B+)</td></tr>
+      <tr><td>Attack consequence</td><td>Wasted hardware+electricity</td><td class="good">Slashed stake (attacker loses money)</td></tr>
+      <tr><td>Decentralization</td><td class="mid">Mining pools concentrate power</td><td class="mid">Liquid staking pools (Lido risk)</td></tr>
+      <tr><td>Entry barrier</td><td class="bad">Specialized ASIC hardware</td><td>32 ETH (~$80k+)</td></tr>
+      <tr><td>Used by</td><td>Bitcoin, Litecoin</td><td class="good">Ethereum, Cardano, Solana</td></tr>
+    </table>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ═══ 7. VULNERABILITIES ═══ -->
+  <section class="section" id="vulnerabilities">
+    <div class="section-number">07 · Blockchain Vulnerabilities</div>
+    <h2 class="section-title">Common Blockchain Vulnerabilities</h2>
+    <div class="section-body">
+      <p>No system is perfectly secure. Blockchain security doesn't mean attacks are <em>impossible</em> — it means they're <strong>economically irrational</strong>. Understanding these attack vectors is essential for any blockchain developer or security researcher.</p>
+    </div>
+
+    <div class="sub-section-title">51% Attack</div>
+    <div class="section-body">
+      <p>If a single entity controls more than <span class="kw4">51% of the network's hashing power (PoW)</span> or <span class="kw4">staked ETH (PoS)</span>, they can potentially rewrite recent history, double-spend, or censor transactions.</p>
+    </div>
+    <div class="two-col">
+      <div class="card" style="border-color:rgba(255,107,107,0.3)">
+        <div class="card-icon">😈</div>
+        <div class="card-title">What they CAN do</div>
+        <div class="card-body">Reverse their own transactions (double-spend), censor specific addresses, reorder transactions within a block.</div>
+      </div>
+      <div class="card" style="border-color:rgba(0,212,170,0.3)">
+        <div class="card-icon">🛡️</div>
+        <div class="card-title">What they CANNOT do</div>
+        <div class="card-body">Steal funds from other wallets, forge signatures, create ETH from nothing, access anyone else's private keys.</div>
+      </div>
+    </div>
+    <div class="callout">
+      <p>💰 <strong>Why it's irrational on large networks:</strong> Attacking Bitcoin requires controlling &gt;50% of global hashrate — an investment of billions in hardware + ongoing electricity. Attacking Ethereum requires buying &gt;50% of all staked ETH — currently over $30 billion. The moment you succeed, the asset you attacked crashes in value. You lose your investment regardless.</p>
+    </div>
+
+    <div class="sub-section-title">MEV — Maximal Extractable Value</div>
+    <div class="section-body">
+      <p><span class="kw3">MEV</span> (formerly Miner Extractable Value) is the maximum value that block producers can extract by reordering, inserting, or censoring transactions within a block they're building. Since they control what goes in the block and in what order, they can profit at users' expense.</p>
+    </div>
+    <div class="card-grid">
+      <div class="card">
+        <div class="card-icon">🏃</div>
+        <div class="card-title">Frontrunning</div>
+        <div class="card-body">A bot sees your pending DEX trade in the mempool and inserts an identical trade before yours — buying before you do, then selling to you at a higher price. You pay more; the bot pockets the difference.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🥪</div>
+        <div class="card-title">Sandwich Attack</div>
+        <div class="card-body">The bot places one transaction before yours and one after — "sandwiching" your trade. They buy before (price rises), you trade at a worse price, they sell after. You receive less.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">⚡</div>
+        <div class="card-title">Arbitrage</div>
+        <div class="card-body">Bots exploit price differences between DEXs in the same block. When you move the price on Uniswap, bots instantly rebalance on Curve. This MEV is mostly benign — it keeps prices aligned.</div>
+      </div>
+    </div>
+
+    <div class="sub-section-title">Other Vulnerabilities</div>
+    <div class="card-grid">
+      <div class="card">
+        <div class="card-icon">📺</div>
+        <div class="card-title">Replay Attack</div>
+        <div class="card-body">After a chain split (hard fork), a transaction valid on one chain might be replayed on the other. Solved by chain-specific <code style="font-size:11px">chainId</code> in EIP-155 — signatures are chain-bound.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🐛</div>
+        <div class="card-title">Client Software Bugs</div>
+        <div class="card-body">Most Ethereum nodes run software like Geth or Nethermind. A bug in one client could cause forks. Client diversity (no single client &gt;33%) prevents a bug in one client from breaking the whole network.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🔄</div>
+        <div class="card-title">Long Range Attack (PoS)</div>
+        <div class="card-body">An attacker acquires old validator keys from before they exited and tries to rewrite history from far back. Solved by "weak subjectivity" — nodes must sync from a recent trusted checkpoint.</div>
+      </div>
+    </div>
+
+    <div class="warning-box">
+      <div class="warning-label">⚠️ The Oracle Problem (revisited)</div>
+      <div class="warning-body">
+        Smart contracts are only as trustworthy as the data they receive. If a price oracle is manipulated (flash loan attack), the contract can be drained based on a false price. This is the source of hundreds of millions in DeFi hacks — always verify oracle security when auditing contracts.
+      </div>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ═══ 8. FORKS ═══ -->
+  <section class="section" id="forks">
+    <div class="section-number">08 · Hard Forks</div>
+    <h2 class="section-title">How Ethereum Evolves — Hard Forks</h2>
+    <div class="section-body">
+      <p>A <span class="kw">hard fork</span> is a backward-incompatible upgrade to the blockchain's rules. Nodes running old software will reject blocks from nodes running new software — requiring everyone to upgrade or they'll be on a different chain.</p>
+    </div>
+
+    <div class="two-col">
+      <div class="card" style="border-color:rgba(0,212,170,0.3)">
+        <div class="card-icon">🔀</div>
+        <div class="card-title">Hard Fork</div>
+        <div class="card-body">Backward-incompatible rule change. Old nodes can no longer participate with new nodes. Requires all participants to upgrade. If split → two chains. Examples: Ethereum's Merge, The DAO fork.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">↗️</div>
+        <div class="card-title">Soft Fork</div>
+        <div class="card-body">Backward-compatible rule tightening. Old nodes still accept blocks from new nodes. No chain split required. Example: Bitcoin's SegWit upgrade.</div>
+      </div>
+    </div>
+
+    <div class="analogy">
+      <div class="analogy-label">🏛️ Analogy — The DAO Fork (2016)</div>
+      <div class="analogy-title">Ethereum's Most Controversial Decision</div>
+      <div class="analogy-body">
+        In 2016, a smart contract called "The DAO" was hacked — an attacker exploited a reentrancy bug and drained 3.6M ETH (~$60M at the time). The Ethereum community faced a dilemma: do nothing (blockchain is immutable) or hard fork to return the funds? They chose to fork. The majority followed the fork (today's Ethereum). Those who believed "code is law" stayed on the original chain — creating <strong>Ethereum Classic (ETC)</strong>. Two chains, two communities, same history up to block 1,920,000.
+      </div>
+    </div>
+
+    <div class="section-body">
+      <p><strong>Notable Ethereum hard forks:</strong></p>
+    </div>
+    <table class="compare-table">
+      <tr><th>Fork Name</th><th>Year</th><th>Key Change</th></tr>
+      <tr><td>Homestead</td><td>2016</td><td>First stable Ethereum release — removed Frontier safety measures</td></tr>
+      <tr><td>The DAO Fork</td><td>2016</td><td>Reversed the DAO hack. Created Ethereum Classic (ETC) split</td></tr>
+      <tr><td>Byzantium</td><td>2017</td><td>Added new opcodes, zk-SNARKs support, reduced block reward</td></tr>
+      <tr><td>Istanbul</td><td>2019</td><td>Gas repricing, improved Layer 2 compatibility</td></tr>
+      <tr><td>London (EIP-1559)</td><td>2021</td><td>Introduced base fee burning — deflationary ETH mechanism</td></tr>
+      <tr><td><strong>The Merge</strong></td><td>2022</td><td class="good"><strong>Switched from PoW to PoS — 99.95% energy reduction</strong></td></tr>
+      <tr><td>Shanghai/Capella</td><td>2023</td><td>Enabled validator staking withdrawals</td></tr>
+    </table>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ═══ 9. EIPs ═══ -->
+  <section class="section" id="eips">
+    <div class="section-number">09 · EIPs & ERCs</div>
+    <h2 class="section-title">How Ethereum Proposes Changes — EIPs & ERCs</h2>
+
+    <div class="section-body">
+      <p>Ethereum changes don't happen by decree from a company. Every change starts as a community proposal called an <span class="kw">EIP</span> (Ethereum Improvement Proposal). Anyone can write one. The community debates, and the core developers decide what gets implemented.</p>
+    </div>
+
+    <div class="two-col">
+      <div class="card" style="border-color:rgba(108,99,255,0.4)">
+        <div class="card-icon">⚙️</div>
+        <div class="card-title">EIP — Ethereum Improvement Proposal</div>
+        <div class="card-body">A design document proposing any change to Ethereum: core protocol changes (consensus, gas), networking, interface standards, or informational guidelines. All ERCs are EIPs, but not all EIPs are ERCs.</div>
+      </div>
+      <div class="card" style="border-color:rgba(0,212,170,0.4)">
+        <div class="card-icon">📋</div>
+        <div class="card-title">ERC — Ethereum Request for Comment</div>
+        <div class="card-body">A subset of EIPs that define <em>application-level standards</em> — how tokens, contracts, and interfaces should behave to be interoperable. ERCs are what make all ERC-20 tokens behave the same way.</div>
+      </div>
+    </div>
+
+    <div class="sub-section-title">EIP Lifecycle</div>
+    <div class="eip-flow">
+      <div class="eip-stage">
+        <div class="eip-stage-num">STAGE 1</div>
+        <div class="eip-stage-name">Idea</div>
+        <div class="eip-stage-desc">Discussed in forums</div>
+      </div>
+      <div class="eip-stage">
+        <div class="eip-stage-num">STAGE 2</div>
+        <div class="eip-stage-name">Draft</div>
+        <div class="eip-stage-desc">Formal proposal submitted</div>
+      </div>
+      <div class="eip-stage">
+        <div class="eip-stage-num">STAGE 3</div>
+        <div class="eip-stage-name">Review</div>
+        <div class="eip-stage-desc">Community feedback</div>
+      </div>
+      <div class="eip-stage">
+        <div class="eip-stage-num">STAGE 4</div>
+        <div class="eip-stage-name">Last Call</div>
+        <div class="eip-stage-desc">Final review period</div>
+      </div>
+      <div class="eip-stage">
+        <div class="eip-stage-num">STAGE 5</div>
+        <div class="eip-stage-name">Final</div>
+        <div class="eip-stage-desc">Accepted standard</div>
+      </div>
+    </div>
+
+    <div class="sub-section-title">Key EIPs & ERCs to Know</div>
+    <table class="compare-table">
+      <tr><th>Number</th><th>Type</th><th>What It Does</th><th>Why It Matters</th></tr>
+      <tr><td><span class="kw">EIP-1559</span></td><td>Core</td><td>Replaced gas auction with base fee + tip. Base fee is burned.</td><td>Made gas fees predictable; introduced ETH burn → deflationary pressure</td></tr>
+      <tr><td><span class="kw">EIP-155</span></td><td>Core</td><td>Added chainId to transaction signatures</td><td>Prevents replay attacks between chains (ETH and ETC)</td></tr>
+      <tr><td><span class="kw">EIP-4337</span></td><td>Core</td><td>Account Abstraction via UserOperations (no consensus change)</td><td>Enables smart wallets, sponsored gas, social recovery</td></tr>
+      <tr><td><span class="kw">EIP-7702</span></td><td>Core</td><td>EOA can temporarily delegate to contract code</td><td>Gives normal wallets smart wallet superpowers without migration</td></tr>
+      <tr><td><span class="kw2">ERC-20</span></td><td>Standard</td><td>Fungible token interface standard</td><td>All DeFi tokens (USDC, DAI, LINK) are ERC-20 — interoperable everywhere</td></tr>
+      <tr><td><span class="kw2">ERC-721</span></td><td>Standard</td><td>Non-fungible token (NFT) standard</td><td>Each token is unique. Powers all NFT art, gaming items, deeds</td></tr>
+      <tr><td><span class="kw2">ERC-1155</span></td><td>Standard</td><td>Multi-token standard (fungible + NFT in one contract)</td><td>Efficient for games — one contract holds thousands of item types</td></tr>
+    </table>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ═══ 10. GAS DEEP ═══ -->
+  <section class="section" id="gasdeep">
+    <div class="section-number">10 · Gas In Depth</div>
+    <h2 class="section-title">Gas — The Complete Technical Picture</h2>
+
+    <div class="section-body">
+      <p>You learned gas basics in Chapter 2. Now let's go deeper — specifically the EIP-1559 mechanism and why it was a game-changer for Ethereum.</p>
+    </div>
+
+    <div class="sub-section-title">Before EIP-1559 — The Auction Problem</div>
+    <div class="section-body">
+      <p>Before London (Aug 2021), Ethereum used a simple first-price auction: you bid a gas price, and miners chose the highest bidders. This caused:</p>
+    </div>
+    <div class="card-grid">
+      <div class="card" style="border-color:rgba(255,107,107,0.3)">
+        <div class="card-icon">📈</div>
+        <div class="card-title">Wild Volatility</div>
+        <div class="card-body">Gas prices swung from 1 gwei to 500 gwei during congestion. Wallets couldn't predict what to suggest. Users paid 10× more than necessary during sudden demand spikes.</div>
+      </div>
+      <div class="card" style="border-color:rgba(255,107,107,0.3)">
+        <div class="card-icon">😤</div>
+        <div class="card-title">Overpaying Problem</div>
+        <div class="card-body">To ensure inclusion, users bid high. But miners took ALL of that fee — even if the market cleared at much less. No refund mechanism.</div>
+      </div>
+    </div>
+
+    <div class="sub-section-title">After EIP-1559 — The Modern System</div>
+    <div class="gas-box-row">
+      <div class="gas-box">
+        <div class="gas-box-label">Gas Used</div>
+        <div class="gas-box-val">21,000</div>
+      </div>
+      <div class="gas-op">×</div>
+      <div class="gas-box" style="border-color:rgba(255,107,107,0.3)">
+        <div class="gas-box-label" style="color:var(--accent3)">Base Fee (burned 🔥)</div>
+        <div class="gas-box-val">13 gwei</div>
+      </div>
+      <div class="gas-op">+</div>
+      <div class="gas-box" style="border-color:rgba(0,212,170,0.3)">
+        <div class="gas-box-label" style="color:var(--accent2)">Priority Fee (to validator)</div>
+        <div class="gas-box-val">2 gwei</div>
+      </div>
+      <div class="gas-op">=</div>
+      <div class="gas-box" style="border-color:rgba(249,199,79,0.3)">
+        <div class="gas-box-label" style="color:var(--accent4)">Total Fee</div>
+        <div class="gas-box-val">0.000315 ETH</div>
+      </div>
+    </div>
+
+    <div class="card-grid">
+      <div class="card">
+        <div class="card-icon">📐</div>
+        <div class="card-title">Base Fee — Algorithmic</div>
+        <div class="card-body">Set by the protocol based on how full the previous block was. Target: 50% full. If &gt;50% → base fee increases. If &lt;50% → decreases. Self-regulating. The base fee is <strong>burned</strong> (removed from supply).</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🎯</div>
+        <div class="card-title">Priority Fee — Optional Tip</div>
+        <div class="card-body">An optional tip paid directly to the validator. You set <code style="font-size:11px">maxPriorityFeePerGas</code>. Validators prioritize higher tips. During low congestion, 1-2 gwei tip is enough.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🔒</div>
+        <div class="card-title">Max Fee — Your Cap</div>
+        <div class="card-body"><code style="font-size:11px">maxFeePerGas</code>: the absolute maximum you'll pay per gas unit. If base fee + priority fee &lt; max fee, you get the difference refunded. You never pay more than maxFeePerGas.</div>
+      </div>
+      <div class="card">
+        <div class="card-icon">🔥</div>
+        <div class="card-title">ETH Burning</div>
+        <div class="card-body">The burned base fee reduces ETH supply. During high activity, ETH becomes deflationary — more ETH burned than issued. This makes ETH a productive deflationary asset ("ultrasound money").</div>
+      </div>
+    </div>
+
+    <div class="tip-box">
+      <p>⛽ <strong>Gas cost by operation type:</strong> Simple ETH transfer = 21,000 gas. ERC-20 transfer ≈ 65,000. Uniswap swap ≈ 150,000–200,000. Complex DeFi interaction ≈ 300,000–500,000. Deploying a contract = millions of gas. The more state changes, the more gas.</p>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ═══ 11. TX LIFECYCLE ═══ -->
+  <section class="section" id="txlifecycle">
+    <div class="section-number">11 · Transaction Lifecycle (Deep)</div>
+    <h2 class="section-title">Complete Lifecycle of an Ethereum Transaction</h2>
+    <div class="section-body">
+      <p>Let's trace exactly what happens from the moment you click "Send" to when your transaction achieves <span class="kw2">finality</span> on Ethereum's PoS chain.</p>
+    </div>
+
+    <ol class="step-list">
+      <li>
+        <div class="step-num">1</div>
+        <div class="step-content">
+          <div class="step-title">Construction — Your wallet builds the tx object</div>
+          <div class="step-desc">MetaMask creates the transaction: fills in <code style="color:var(--accent2)">from, to, value, data, nonce</code> (fetched from the network), estimates gas, and presents it to you for review.</div>
+        </div>
+      </li>
+      <li>
+        <div class="step-num">2</div>
+        <div class="step-content">
+          <div class="step-title">Signing — ECDSA signature applied locally</div>
+          <div class="step-desc">You confirm. MetaMask signs the tx with your private key, generating <code style="color:var(--accent2)">(v, r, s)</code>. The raw signed transaction is serialized (RLP encoded).</div>
+        </div>
+      </li>
+      <li>
+        <div class="step-num">3</div>
+        <div class="step-content">
+          <div class="step-title">Broadcast — Sent to an Ethereum node</div>
+          <div class="step-desc">The signed tx is sent via JSON-RPC to MetaMask's connected node (e.g., Infura or your own node). That node validates basic sanity (signature valid, nonce correct, balance sufficient) and gossips it to other nodes.</div>
+        </div>
+      </li>
+      <li>
+        <div class="step-num">4</div>
+        <div class="step-content">
+          <div class="step-title">Mempool — Waiting room</div>
+          <div class="step-desc">Your tx sits in the <span class="kw">mempool</span>. MEV bots scan it. Other users' txs compete. The validator building the next block selects which txs to include — prioritizing by tip (priority fee).</div>
+        </div>
+      </li>
+      <li>
+        <div class="step-num">5</div>
+        <div class="step-content">
+          <div class="step-title">Block Proposal — Validator builds and proposes a block</div>
+          <div class="step-desc">The slot's chosen validator assembles transactions (usually via MEV-Boost/PBS), executes them via EVM, computes the new state root, and proposes the block to the network.</div>
+        </div>
+      </li>
+      <li>
+        <div class="step-num">6</div>
+        <div class="step-content">
+          <div class="step-title">Attestation — Other validators vote</div>
+          <div class="step-desc">Committees of validators (attesters) check the block's validity and vote (attest) for it. ²⁄₃ attestation is needed. Once enough votes are collected, the block is included in the chain.</div>
+        </div>
+      </li>
+      <li>
+        <div class="step-num">7</div>
+        <div class="step-content">
+          <div class="step-title">Checkpoint — Epoch boundary</div>
+          <div class="step-desc">At the end of each epoch (32 slots), a checkpoint block is created. If ²⁄₃ of validators attest to a checkpoint, it becomes <span class="kw2">justified</span>.</div>
+        </div>
+      </li>
+      <li>
+        <div class="step-num teal">8</div>
+        <div class="step-content">
+          <div class="step-title">Finality — Permanent and irreversible</div>
+          <div class="step-desc">Two consecutive justified checkpoints → the first is <span class="kw2">finalized</span>. Your transaction is now permanent. Reversing it would require an attacker to burn at least ¹⁄₃ of all staked ETH — tens of billions of dollars. Economically impossible.</div>
+        </div>
+      </li>
+    </ol>
+
+    <div class="diagram-wrap">
+      <svg width="100%" viewBox="0 0 680 90" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="a2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+            <path d="M2 1L8 5L2 9" fill="none" stroke="#6c63ff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        </defs>
+        <!-- Steps -->
+        <rect x="10" y="25" width="72" height="38" rx="8" fill="#1c1f2e" stroke="#6c63ff" stroke-width="1"/>
+        <text x="46" y="42" text-anchor="middle" fill="#a8a4ff" font-size="9" font-family="Space Grotesk" font-weight="600">Sign &amp; Build</text>
+        <text x="46" y="56" text-anchor="middle" fill="#6b7088" font-size="8" font-family="Space Grotesk">MetaMask</text>
+        <line x1="82" y1="44" x2="96" y2="44" stroke="#6c63ff" stroke-width="1" marker-end="url(#a2)"/>
+
+        <rect x="96" y="25" width="72" height="38" rx="8" fill="#1c1f2e" stroke="#6c63ff" stroke-width="1"/>
+        <text x="132" y="42" text-anchor="middle" fill="#a8a4ff" font-size="9" font-family="Space Grotesk" font-weight="600">Broadcast</text>
+        <text x="132" y="56" text-anchor="middle" fill="#6b7088" font-size="8" font-family="Space Grotesk">JSON-RPC Node</text>
+        <line x1="168" y1="44" x2="182" y2="44" stroke="#6c63ff" stroke-width="1" marker-end="url(#a2)"/>
+
+        <rect x="182" y="25" width="72" height="38" rx="8" fill="#1c1f2e" stroke="#6c63ff" stroke-width="1"/>
+        <text x="218" y="42" text-anchor="middle" fill="#a8a4ff" font-size="9" font-family="Space Grotesk" font-weight="600">Mempool</text>
+        <text x="218" y="56" text-anchor="middle" fill="#6b7088" font-size="8" font-family="Space Grotesk">Waiting Room</text>
+        <line x1="254" y1="44" x2="268" y2="44" stroke="#6c63ff" stroke-width="1" marker-end="url(#a2)"/>
+
+        <rect x="268" y="25" width="72" height="38" rx="8" fill="#1c1f2e" stroke="#6c63ff" stroke-width="1"/>
+        <text x="304" y="42" text-anchor="middle" fill="#a8a4ff" font-size="9" font-family="Space Grotesk" font-weight="600">Block Proposal</text>
+        <text x="304" y="56" text-anchor="middle" fill="#6b7088" font-size="8" font-family="Space Grotesk">Validator picks</text>
+        <line x1="340" y1="44" x2="354" y2="44" stroke="#6c63ff" stroke-width="1" marker-end="url(#a2)"/>
+
+        <rect x="354" y="25" width="72" height="38" rx="8" fill="#1c1f2e" stroke="#6c63ff" stroke-width="1"/>
+        <text x="390" y="42" text-anchor="middle" fill="#a8a4ff" font-size="9" font-family="Space Grotesk" font-weight="600">Attestation</text>
+        <text x="390" y="56" text-anchor="middle" fill="#6b7088" font-size="8" font-family="Space Grotesk">⅔ validators</text>
+        <line x1="426" y1="44" x2="440" y2="44" stroke="#6c63ff" stroke-width="1" marker-end="url(#a2)"/>
+
+        <rect x="440" y="25" width="72" height="38" rx="8" fill="#1c1f2e" stroke="#6c63ff" stroke-width="1"/>
+        <text x="476" y="42" text-anchor="middle" fill="#a8a4ff" font-size="9" font-family="Space Grotesk" font-weight="600">Checkpoint</text>
+        <text x="476" y="56" text-anchor="middle" fill="#6b7088" font-size="8" font-family="Space Grotesk">Justified epoch</text>
+        <line x1="512" y1="44" x2="526" y2="44" stroke="#6c63ff" stroke-width="1" marker-end="url(#a2)"/>
+
+        <rect x="526" y="20" width="140" height="48" rx="8" fill="rgba(0,212,170,0.1)" stroke="#00d4aa" stroke-width="1.5"/>
+        <text x="596" y="40" text-anchor="middle" fill="#00d4aa" font-size="9" font-family="Space Grotesk" font-weight="600">✓ FINALIZED</text>
+        <text x="596" y="56" text-anchor="middle" fill="#6b7088" font-size="8" font-family="Space Grotesk">~12.8 min · Irreversible</text>
+      </svg>
+      <div class="diagram-caption">Full transaction lifecycle on Ethereum PoS — from local signing to network-wide finality in ~12.8 minutes.</div>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ═══ 12. ACCOUNT ABSTRACTION ═══ -->
+  <section class="section" id="abstraction">
+    <div class="section-number">12 · Account Abstraction</div>
+    <h2 class="section-title">Account Abstraction — The Future of Wallets</h2>
+
+    <div class="section-body">
+      <p>Today's wallets have serious UX problems: lose your seed phrase → lose everything. Can't pay gas with USDC. Can't batch multiple transactions. Every interaction requires ETH. These problems exist because regular wallets (<span class="kw">EOAs</span>) have rigid, protocol-level rules. <span class="kw2">Account Abstraction (AA)</span> breaks these rules — making wallets programmable.</p>
+    </div>
+
+    <div class="sub-section-title">The Problems AA Solves</div>
+    <div class="card-grid">
+      <div class="card" style="border-color:rgba(255,107,107,0.3)">
+        <div class="card-icon">🔑</div>
+        <div class="card-title">Lost Seed Phrase</div>
+        <div class="card-body"><strong>Problem:</strong> 20%+ of all Bitcoin is permanently lost due to lost keys. <strong>AA Solution:</strong> Smart wallets support <em>social recovery</em> — trusted "guardians" (friends, devices) can help recover your wallet without a seed phrase.</div>
+      </div>
+      <div class="card" style="border-color:rgba(255,107,107,0.3)">
+        <div class="card-icon">⛽</div>
+        <div class="card-title">ETH for Gas</div>
+        <div class="card-body"><strong>Problem:</strong> New users need ETH before they can do anything — the "ETH chicken-and-egg" problem. <strong>AA Solution:</strong> <em>Paymasters</em> — a third party can sponsor your gas fees, or you can pay gas in USDC.</div>
+      </div>
+      <div class="card" style="border-color:rgba(255,107,107,0.3)">
+        <div class="card-icon">📋</div>
+        <div class="card-title">One Tx at a Time</div>
+        <div class="card-body"><strong>Problem:</strong> Approve + swap = 2 separate transactions, 2 gas fees, 2 confirmations. <strong>AA Solution:</strong> <em>Transaction batching</em> — execute multiple actions atomically in one operation.</div>
+      </div>
+      <div class="card" style="border-color:rgba(255,107,107,0.3)">
+        <div class="card-icon">🔐</div>
+        <div class="card-title">Single Key Security</div>
+        <div class="card-body"><strong>Problem:</strong> One compromised private key = total loss. <strong>AA Solution:</strong> <em>Multi-signature</em> and spending limits. Require 2-of-3 keys, or limit daily spend without full key access.</div>
+      </div>
+    </div>
+
+    <div class="sub-section-title">EIP-4337 — Account Abstraction Without Consensus Changes</div>
+    <div class="section-body">
+      <p><span class="kw">EIP-4337</span> implements account abstraction using a clever workaround — without requiring any Ethereum protocol changes. Instead of real transactions, it uses <span class="kw3">UserOperations</span> — pseudo-transactions sent to an <span class="kw">EntryPoint</span> contract.</p>
+    </div>
+    <ol class="step-list">
+      <li><div class="step-num gold">1</div><div class="step-content"><div class="step-title">User creates a UserOperation</div><div class="step-desc">Instead of a regular tx, users create a UserOperation object containing the intended action, gas settings, and a signature that the smart wallet can verify however it likes (biometrics, multi-sig, etc.).</div></div></li>
+      <li><div class="step-num gold">2</div><div class="step-content"><div class="step-title">Bundler collects UserOperations</div><div class="step-desc">A <span class="kw3">Bundler</span> (similar to a validator/miner) collects many UserOperations, bundles them into a single real transaction, and submits it.</div></div></li>
+      <li><div class="step-num gold">3</div><div class="step-content"><div class="step-title">EntryPoint contract processes them</div><div class="step-desc">The <span class="kw">EntryPoint</span> smart contract validates each UserOperation (checks signatures, balances) and executes each user's intended action.</div></div></li>
+      <li><div class="step-num gold">4</div><div class="step-content"><div class="step-title">Paymaster pays gas (optionally)</div><div class="step-desc">A <span class="kw3">Paymaster</span> contract can sponsor gas for specific users, accept USDC instead of ETH, or apply business logic to gas payment — enabling gasless user experiences.</div></div></li>
+    </ol>
+
+    <div class="sub-section-title">EIP-7702 — Temporary Smart Wallet Superpowers</div>
+    <div class="section-body">
+      <p><span class="kw">EIP-7702</span> (part of the Pectra upgrade) takes a different approach: instead of creating a new smart wallet, it lets a regular EOA wallet <em>temporarily borrow code from a contract</em> for the duration of a single transaction.</p>
+    </div>
+    <div class="two-col">
+      <div class="card" style="border-color:rgba(108,99,255,0.4)">
+        <div class="card-icon">🦸</div>
+        <div class="card-title">What EIP-7702 Enables</div>
+        <div class="card-body">Your regular MetaMask wallet can <em>act like a smart wallet</em> for one transaction: batch multiple operations, use a paymaster for sponsored gas, set spending limits — all without moving to a new address.</div>
+      </div>
+      <div class="card" style="border-color:rgba(0,212,170,0.4)">
+        <div class="card-icon">✅</div>
+        <div class="card-title">Why This Matters</div>
+        <div class="card-body">EIP-4337 required users to migrate to a new smart wallet address (friction). EIP-7702 lets existing EOA addresses gain smart wallet features — no migration, same address, better UX.</div>
+      </div>
+    </div>
+
+    <div class="tip-box">
+      <p>🧩 <strong>Think of EIP-7702 like this:</strong> Your regular wallet is a normal car. EIP-4337 gave you a brand new race car (but you have to move everything to it). EIP-7702 gives your existing car a temporary turbo boost for one trip — same car, same license plate, but with superpowers for that journey.</p>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ═══ GLOSSARY ═══ -->
+  <section class="section" id="glossary">
+    <div class="section-number">Reference</div>
+    <h2 class="section-title">Key Terms</h2>
+    <div class="term-grid">
+      <div class="term-card"><div class="term-name">consensus</div><div class="term-def">Agreement mechanism allowing nodes to agree on blockchain state without trusting each other.</div></div>
+      <div class="term-card"><div class="term-name">Sybil resistance</div><div class="term-def">Making fake identity creation costly (electricity in PoW, ETH in PoS) to prevent one entity from controlling the network.</div></div>
+      <div class="term-card"><div class="term-name">finality</div><div class="term-def">Guarantee that a confirmed transaction can never be reversed. PoW = probabilistic; PoS = economic.</div></div>
+      <div class="term-card"><div class="term-name">hash function</div><div class="term-def">One-way mathematical function: any input → fixed-length output. Deterministic, collision-resistant, avalanche effect.</div></div>
+      <div class="term-card"><div class="term-name">nonce (PoW)</div><div class="term-def">A number miners vary in the block header to change the block's hash and find one below the difficulty target.</div></div>
+      <div class="term-card"><div class="term-name">difficulty target</div><div class="term-def">The required number of leading zeros in a valid block hash. Higher difficulty = harder to mine.</div></div>
+      <div class="term-card"><div class="term-name">ECDSA</div><div class="term-def">Elliptic Curve Digital Signature Algorithm. Used to sign transactions. Private key signs; anyone verifies with public key.</div></div>
+      <div class="term-card"><div class="term-name">staking</div><div class="term-def">Locking 32 ETH as collateral to become an Ethereum validator. Stake can be slashed for misbehavior.</div></div>
+      <div class="term-card"><div class="term-name">attestation</div><div class="term-def">A validator's vote confirming a block is valid. ⅔ of validators must attest for a checkpoint to be justified.</div></div>
+      <div class="term-card"><div class="term-name">slashing</div><div class="term-def">Penalty for validator misbehavior (e.g., double signing). Part of staked ETH is burned; validator is ejected.</div></div>
+      <div class="term-card"><div class="term-name">epoch</div><div class="term-def">32 slots (≈6.4 minutes) in Ethereum PoS. Checkpoints are created at epoch boundaries.</div></div>
+      <div class="term-card"><div class="term-name">51% attack</div><div class="term-def">Controlling majority hashrate/stake to rewrite history, double-spend, or censor. Economically irrational on large networks.</div></div>
+      <div class="term-card"><div class="term-name">MEV</div><div class="term-def">Maximal Extractable Value. Profit extracted by reordering/inserting/censoring transactions in a block.</div></div>
+      <div class="term-card"><div class="term-name">hard fork</div><div class="term-def">Backward-incompatible protocol upgrade. Nodes must update or they diverge onto a separate chain.</div></div>
+      <div class="term-card"><div class="term-name">EIP</div><div class="term-def">Ethereum Improvement Proposal. Community-driven design document proposing any change to Ethereum.</div></div>
+      <div class="term-card"><div class="term-name">ERC</div><div class="term-def">Ethereum Request for Comment. Application-level EIP defining a standard interface (e.g., ERC-20 tokens).</div></div>
+      <div class="term-card"><div class="term-name">ERC-20</div><div class="term-def">Fungible token standard. All tokens with this interface are interoperable. USDC, DAI, LINK are ERC-20.</div></div>
+      <div class="term-card"><div class="term-name">ERC-721</div><div class="term-def">Non-fungible token standard. Each token is unique and not interchangeable. Powers NFT art and gaming items.</div></div>
+      <div class="term-card"><div class="term-name">Account Abstraction</div><div class="term-def">Making wallets programmable — enabling social recovery, batch txs, sponsored gas, and custom auth.</div></div>
+      <div class="term-card"><div class="term-name">EIP-4337</div><div class="term-def">AA implementation using UserOperations, Bundlers, EntryPoint, and Paymasters — no protocol change needed.</div></div>
+      <div class="term-card"><div class="term-name">EIP-7702</div><div class="term-def">Lets an EOA temporarily delegate to contract code — gaining smart wallet features without migration.</div></div>
+      <div class="term-card"><div class="term-name">base fee (EIP-1559)</div><div class="term-def">Algorithmically set minimum gas price. Burned (not paid to validator). Adjusts per block based on congestion.</div></div>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ═══ INTERVIEW ═══ -->
+  <section class="section" id="interview">
+    <div class="section-number">Exam & Viva</div>
+    <h2 class="section-title">Interview / Viva Quick Points</h2>
+    <div class="interview-box">
+      <h4>🎯 Must-Know Bullets for Exams & Interviews</h4>
+      <ul>
+        <li><strong>Consensus problem:</strong> Getting distrusting nodes to agree without a central leader. Solved by making cheating <em>economically irrational</em>, not technically impossible.</li>
+        <li><strong>Sybil resistance:</strong> PoW uses electricity; PoS uses staked ETH. Both make fake identities costly to create.</li>
+        <li><strong>Hash function properties:</strong> Deterministic, one-way, avalanche effect, fixed output size. Ethereum uses Keccak-256; Bitcoin uses SHA-256.</li>
+        <li><strong>PoW mining:</strong> Find a nonce such that SHA-256(SHA-256(block_header)) ≤ difficulty target. First to find it wins. Verification is instant.</li>
+        <li><strong>Why old blocks can't be altered:</strong> Changing any block changes its hash → invalidates all subsequent blocks → requires redoing all PoW. Infeasible against honest majority.</li>
+        <li><strong>Digital signatures (ECDSA):</strong> Sign with private key → produce (v, r, s). Verify with public key. Private key never leaves device. Any message modification invalidates the signature.</li>
+        <li><strong>PoS key numbers:</strong> 32 ETH stake per validator; 12s slot time; 32 slots = 1 epoch; 2 justified epochs = finality; slashing destroys staked ETH.</li>
+        <li><strong>51% attack:</strong> Can double-spend, censor, reorder — but CANNOT forge signatures, steal others' funds, or create ETH from nothing. Irrational due to cost vs. destroyed asset value.</li>
+        <li><strong>MEV:</strong> Block producers extract value by reordering/inserting transactions. Frontrunning, sandwich attacks, and arbitrage are the main types.</li>
+        <li><strong>Replay attack prevention:</strong> EIP-155 added chainId to transaction signatures, making a tx signed on ETH invalid on ETC.</li>
+        <li><strong>Hard fork vs soft fork:</strong> Hard = backward incompatible (everyone must upgrade). Soft = backward compatible (old nodes still work).</li>
+        <li><strong>The DAO fork (2016):</strong> Split Ethereum into ETH (forked) and ETC (original). Controversy: immutability vs. community rescue.</li>
+        <li><strong>EIP vs ERC:</strong> All ERCs are EIPs. EIPs cover all protocol changes; ERCs are specifically application-level standards.</li>
+        <li><strong>ERC-20:</strong> Fungible tokens (all same value). <strong>ERC-721:</strong> NFTs (each unique). <strong>ERC-1155:</strong> Both fungible and NFT in one contract.</li>
+        <li><strong>EIP-1559:</strong> Replaced gas auction with base fee (burned) + optional priority fee (to validator). Made fees more predictable. ETH deflationary during high activity.</li>
+        <li><strong>EIP-4337:</strong> Account Abstraction via UserOperations + Bundlers + EntryPoint + Paymasters. No consensus change needed.</li>
+        <li><strong>EIP-7702:</strong> EOA temporarily delegates to contract code. Gives existing wallets smart wallet superpowers per-transaction without address migration.</li>
+        <li><strong>Transaction finality on PoS:</strong> After 2 consecutive justified checkpoints (~12.8 min). Reversing would require burning 1/3+ of all staked ETH.</li>
+      </ul>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ═══ SUMMARY ═══ -->
+  <section class="section" id="summary">
+    <div class="section-number">Summary</div>
+    <h2 class="section-title">Chapter Summary — Quick Revision</h2>
+
+    <div class="summary-box">
+      <p><strong>Consensus</strong> is achieved by making cheating economically irrational via Sybil resistance. <strong>PoW</strong> uses electricity + hardware as proof of commitment; miners find hash nonces below a target. <strong>PoS</strong> uses staked ETH; validators attest to blocks and risk slashing for dishonesty. Ethereum switched from PoW to PoS in September 2022 (The Merge).</p>
+      <br/>
+      <p><strong>Digital signatures (ECDSA)</strong> provide cryptographic proof of authorization: private key signs, public key verifies. No one can forge a signature or modify a signed message without detection. Hashes tie everything together — change one byte anywhere and the hash becomes completely different.</p>
+      <br/>
+      <p><strong>Vulnerabilities</strong> exist but are economically irrational at scale: 51% attacks require billions in capital; MEV is an inherent property of public mempools (partially mitigated by PBS/MEV-Boost). Replay attacks are solved by chainId. Client diversity prevents single bugs from breaking the network.</p>
+      <br/>
+      <p><strong>Evolution</strong> happens via EIPs (all proposals) and ERCs (app-level standards). Hard forks apply changes; soft forks are backward compatible. Key standards: ERC-20 (fungible tokens), ERC-721 (NFTs), EIP-1559 (fee market), EIP-4337 (Account Abstraction), EIP-7702 (temporary smart wallet powers).</p>
+    </div>
+
+    <div class="card-grid" style="margin-top:24px;">
+      <div class="card" style="text-align:center;"><div style="font-size:28px;margin-bottom:8px;">🤝</div><div class="card-title">Consensus</div><div class="card-body">PoW = electricity proof. PoS = capital stake. Both make cheating irrational.</div></div>
+      <div class="card" style="text-align:center;"><div style="font-size:28px;margin-bottom:8px;">🔐</div><div class="card-title">Cryptography</div><div class="card-body">Hash functions + ECDSA signatures = data integrity + identity proof.</div></div>
+      <div class="card" style="text-align:center;"><div style="font-size:28px;margin-bottom:8px;">⚠️</div><div class="card-title">Security</div><div class="card-body">51% attacks, MEV, replay — all economically irrational on large networks.</div></div>
+      <div class="card" style="text-align:center;"><div style="font-size:28px;margin-bottom:8px;">🧩</div><div class="card-title">Standards</div><div class="card-body">EIPs propose changes. ERCs define app standards. EIP-1559, ERC-20, ERC-721 are essential.</div></div>
+    </div>
+
+    <div style="text-align:center;padding:32px 0 16px;color:var(--muted);font-size:13px;">
+      <div style="font-size:20px;margin-bottom:8px;">🎓</div>
+      Notes compiled from Cyfrin Updraft · Ethereum Docs · Learn Me A Bitcoin<br/>
+      <span style="color:var(--accent2);">Chapter 3 Complete</span> ·
+      <a href="fundch4.html" style="color:var(--accent);text-decoration:none;">Continue to Chapter 4 →</a>
+    </div>
+  </section>
+
+</main>
+
+<script>
+  const sections = document.querySelectorAll('.section[id]');
+  const tocLinks = document.querySelectorAll('.toc-item');
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        tocLinks.forEach(l => l.classList.remove('active'));
+        const link = document.querySelector('.toc-item[href="#' + entry.target.id + '"]');
+        if (link) link.classList.add('active');
+      }
+    });
+  }, { threshold: 0.2 });
+  sections.forEach(s => observer.observe(s));
+</script>
+</body>
+</html>
